@@ -54,6 +54,12 @@ const OrderForm = ({ kind, nft, feeBps, disabled, onSubmit }) => {
   const currency = listing ? 'ETH' : 'WETH';
   const parsed = parseEth(price);
   const priceWei = parsed !== null && parsed > 0n && parsed <= MAX_PRICE ? parsed : null;
+  // Nilai yang tampil di rincian juga yang diperiksa sebelum tanda tangan
+  const terms = priceWei !== null && {
+    priceWei,
+    feeWei: share(priceWei, feeBps),
+    royaltyWei: share(priceWei, nft.royaltyBps ?? 0),
+  };
 
   if (nft.royaltyBps == null) {
     return <p className="text-muted">The creator royalty is not available yet. Reload the page in a moment.</p>;
@@ -62,7 +68,7 @@ const OrderForm = ({ kind, nft, feeBps, disabled, onSubmit }) => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (disabled || priceWei === null) return;
-    onSubmit({ priceWei, durationSeconds: duration });
+    onSubmit({ ...terms, durationSeconds: duration });
   };
 
   return (
@@ -91,12 +97,10 @@ const OrderForm = ({ kind, nft, feeBps, disabled, onSubmit }) => {
             ))}
           </Form.Select>
         </Form.Group>
-        {priceWei !== null && (
+        {terms && (
           <Breakdown
             label={listing ? 'New listing breakdown' : 'New offer breakdown'}
-            priceWei={priceWei}
-            feeWei={share(priceWei, feeBps)}
-            royaltyWei={share(priceWei, nft.royaltyBps)}
+            {...terms}
             currency={currency}
             feeBps={feeBps}
             royaltyBps={nft.royaltyBps}
@@ -152,7 +156,7 @@ const TradePanel = ({ nft, onNftChange }) => {
   const [version, setVersion] = useState(0);
   const [data, setData] = useState(null);
   const [tx, setTx] = useState(null); // { text, action? } selama transaksi berjalan
-  const [notice, setNotice] = useState(null); // { variant, text, stale? }
+  const [notice, setNotice] = useState(null); // { variant, text, stale?, oldListing? }
   const running = useRef(null); // AbortController; juga menahan klik kedua sebelum render
 
   const key = [nft._id, nft.owner, nft.listing?.orderHash, walletAddress, version].join(':');
@@ -217,7 +221,8 @@ const TradePanel = ({ nft, onNftChange }) => {
       if (signal.aborted) return;
       if (err.code !== 'TX_PENDING') {
         const stale = STALE_CODES.includes(err.response?.data?.code ?? err.code);
-        end({ variant: 'danger', text: walletErrorMessage(err, 'Transaction failed'), stale });
+        const oldListing = err.code === 'LISTING_MUST_BE_CANCELLED' ? err.orderHash : null;
+        end({ variant: 'danger', text: walletErrorMessage(err, 'Transaction failed'), stale, oldListing });
         return;
       }
       pending = true;
@@ -253,20 +258,27 @@ const TradePanel = ({ nft, onNftChange }) => {
 
   const success = (text) => ({ variant: 'success', text });
 
-  const create = (kind, { priceWei, durationSeconds }) =>
+  const create = (kind, terms) =>
     run({
-      action: ({ createOrder }) => createOrder({ kind, nft, priceWei, durationSeconds, walletAddress }),
+      action: ({ createOrder }) => createOrder({ kind, nft, ...terms, walletAddress }),
       settled: getNft,
       describe: () => success(kind === 'listing' ? 'Your NFT is listed for sale.' : 'Your offer is active.'),
       creates: true,
     });
 
   const fulfill = (order) => {
-    const { kind, orderHash, priceWei, offerer } = order;
+    const { kind, orderHash, priceWei, feeWei, royaltyWei, offerer } = order;
+    const expected = {
+      kind,
+      tokenId: nft.tokenId,
+      priceWei,
+      feeWei,
+      royaltyWei,
+      offerer: kind === 'listing' ? nft.owner : offerer,
+    };
     const buyer = kind === 'listing' ? walletAddress : offerer;
     return run({
-      action: ({ fulfillOrder }) =>
-        fulfillOrder({ orderHash, expected: { kind, tokenId: nft.tokenId, priceWei }, walletAddress }),
+      action: ({ fulfillOrder }) => fulfillOrder({ orderHash, expected, walletAddress }),
       settled: orderSettled(orderHash),
       describe: (fresh) =>
         fresh.owner === buyer
@@ -382,6 +394,17 @@ const TradePanel = ({ nft, onNftChange }) => {
           {notice.stale && (
             <Button className="mt-2" variant="outline-danger" size="sm" onClick={reload}>
               Reload
+            </Button>
+          )}
+          {notice.oldListing && (
+            <Button
+              className="mt-2"
+              variant="outline-danger"
+              size="sm"
+              disabled={disabled}
+              onClick={() => cancel(notice.oldListing)}
+            >
+              Cancel old listing
             </Button>
           )}
         </Alert>

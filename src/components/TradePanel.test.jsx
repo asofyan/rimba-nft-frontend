@@ -181,7 +181,7 @@ describe('membuat order', () => {
     fireEvent.click(button('List for sale'));
     expect(await screen.findByText('Your NFT is listed for sale.')).toBeInTheDocument();
     expect(createOrder).toHaveBeenCalledWith({
-      kind: 'listing', nft: expect.objectContaining({ _id: '1', tokenId: '0' }), priceWei: 1500000000000000001n,
+      feeWei: 37500000000000000n, royaltyWei: 75000000000000000n, kind: 'listing', nft: expect.objectContaining({ _id: '1', tokenId: '0' }), priceWei: 1500000000000000001n,
       durationSeconds: 86400, walletAddress: SELLER,
     });
     expect(await screen.findByRole('button', { name: 'Cancel listing' })).toBeEnabled();
@@ -265,7 +265,11 @@ describe('beli', () => {
     await buy();
     expect(await screen.findByText(/confirmed.*Waiting for the site/)).toBeInTheDocument();
     expect(fulfillOrder).toHaveBeenCalledWith({
-      orderHash: '0x11', expected: { kind: 'listing', tokenId: '0', priceWei: String(ETH) }, walletAddress: BUYER,
+      orderHash: '0x11', walletAddress: BUYER,
+      expected: {
+        kind: 'listing', tokenId: '0', priceWei: String(ETH), offerer: SELLER,
+        feeWei: '25000000000000000', royaltyWei: '50000000000000000',
+      },
     });
     expect(button('Buy now')).toBeDisabled();
     settle('0x11', 'filled', { owner: BUYER });
@@ -350,9 +354,33 @@ test('pemilik menerima offer dengan nilai yang tampil di layar', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
   expect(await screen.findByText('Offer accepted.')).toBeInTheDocument();
   expect(fulfillOrder).toHaveBeenCalledWith({
-    orderHash: '0x22', expected: { kind: 'offer', tokenId: '0', priceWei: String(ETH) }, walletAddress: SELLER,
+    orderHash: '0x22', walletAddress: SELLER,
+    expected: {
+      kind: 'offer', tokenId: '0', priceWei: String(ETH), offerer: BUYER,
+      feeWei: '25000000000000000', royaltyWei: '50000000000000000',
+    },
   });
   expect(button('Accept')).toBeNull();
+});
+
+test('listing lama menghalangi terima offer: pesan dengan tombol batal, lalu offer bisa diterima', async () => {
+  loginAs(SELLER);
+  const old = makeOrder('listing', '0x33', SELLER, { status: 'inactive', reason: 'NOT_APPROVED' });
+  db.orders.push(makeOrder('offer', '0x22', BUYER));
+  renderPanel();
+  const accept = await screen.findByRole('button', { name: 'Accept' });
+  db.orders.push(old); // belum tampil di layar
+  fulfillOrder.mockRejectedValue(fail('LISTING_MUST_BE_CANCELLED', { orderHash: '0x33' }));
+  cancelOrder.mockImplementation(async () => {
+    settle('0x33', 'cancelled');
+    return '0xtx';
+  });
+  fireEvent.click(accept);
+  expect(await screen.findByText('pesan LISTING_MUST_BE_CANCELLED')).toBeInTheDocument();
+  fireEvent.click(button('Cancel old listing'));
+  expect(await screen.findByText('Order cancelled.')).toBeInTheDocument();
+  expect(cancelOrder).toHaveBeenCalledWith({ orderHash: '0x33', walletAddress: SELLER });
+  await waitFor(() => expect(button('Accept')).toBeEnabled());
 });
 
 test('batal: form jual kembali setelah server mencatatnya', async () => {
