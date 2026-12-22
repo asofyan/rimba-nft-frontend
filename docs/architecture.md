@@ -4,38 +4,40 @@
 
 | Concern | Choice | Notes |
 |---|---|---|
-| Runtime / build | React 18 + `react-scripts` 5 (CRA) | No SSR, no custom Webpack |
-| Routing | `react-router-dom` 6 (`BrowserRouter`) | All routes declared in `src/App.js` |
+| Runtime / build | React 19 + Vite 8 | No SSR; config in `vite.config.mjs`, output in `build/` |
+| Routing | `react-router-dom` 7 (`BrowserRouter`) | All routes declared in `src/App.jsx` |
 | UI | Bootstrap 5 via `react-bootstrap` | No design system, no CSS modules; `App.css`/`index.css` are near-empty |
 | HTTP | `axios` instance in `src/api.js` | Single place for base URL, token, and error extraction |
 | Session | JWT in `localStorage` under the key `token` | Payload decoded client-side; no refresh flow |
 | State | Component state only | No Redux/Zustand/React Query; every page fetches on mount |
-| Tests | CRA/Jest + Testing Library | One smoke test today |
+| Tests | Vitest 5 + Testing Library (jsdom) | Three tests: login smoke test, two `Gallery` tests |
 
-Dev server runs on **3001** (`.env` → `PORT`), because the API owns 3000.
+Dev server runs on **3001** (`vite.config.mjs` → `server.port`, `strictPort`),
+because the API owns 3000. It listens on `localhost` only unless `--host` is passed.
 
 ## Module map
 
 | Path | Responsibility |
 |---|---|
-| `src/index.js` | React root, imports Bootstrap CSS, renders `<App />` in StrictMode |
-| `src/App.js` | `<Router>`, top navbar, all route declarations |
-| `src/api.js` | axios instance (`REACT_APP_API_URL`), request interceptor (attach bearer), response interceptor (`401` → clear token + `/login`), `getErrorMessage()` |
+| `index.html` | HTML entry at the repo root, loads `src/index.jsx` |
+| `src/index.jsx` | React root, imports Bootstrap CSS, renders `<App />` in StrictMode |
+| `src/App.jsx` | `<Router>`, top navbar, all route declarations |
+| `src/api.js` | axios instance (`VITE_API_URL`), request interceptor (attach bearer), response interceptor (`401` → clear token + `/login`), `getErrorMessage()` |
 | `src/auth.js` | `getToken()`, `getUser()` (decode + `exp` check), `hasRole()`, `isSuperAdmin()`, `canSell()`, `logout()` |
-| `src/components/PrivateRoute.js` | Auth guard: no valid token → `<Navigate to="/login" />` |
-| `src/components/Login.js` | `POST /login` → store token → `/dashboard` |
-| `src/components/Register.js` | `POST /register` (username, password, ETH address) → `/login` |
-| `src/components/Dashboard.js` | `GET /api/wallet/balance`; wallet card, gallery shortcut, admin card |
-| `src/components/Gallery.js` | `GET /api/nfts`; cards with mint status; Admin "Mint" button → `POST /api/nfts/mint` |
-| `src/components/NFTForm.js` | Create (`POST /api/nfts`, multipart) and edit (`PUT /api/nfts/:id`) in one component |
-| `src/components/Users.js` | `GET /api/users/status` table + deactivate/reactivate; SuperAdmin only |
-| `src/components/Logout.js` | Clears the token (also reachable as `/logout`) |
+| `src/components/PrivateRoute.jsx` | Auth guard: no valid token → `<Navigate to="/login" />` |
+| `src/components/Login.jsx` | `POST /login` → store token → `/dashboard` |
+| `src/components/Register.jsx` | `POST /register` (username, password, ETH address) → `/login` |
+| `src/components/Dashboard.jsx` | `GET /api/wallet/balance`; wallet card, gallery shortcut, admin card |
+| `src/components/Gallery.jsx` | `GET /api/nfts`; cards with mint status; Admin "Mint" button → `POST /api/nfts/mint` |
+| `src/components/NFTForm.jsx` | Create (`POST /api/nfts`, multipart) and edit (`PUT /api/nfts/:id`) in one component |
+| `src/components/Users.jsx` | `GET /api/users/status` table + deactivate/reactivate; SuperAdmin only |
+| `src/components/Logout.jsx` | Clears the token (also reachable as `/logout`) |
 
 ## Routing
 
 | Path | Guard | Component |
 |---|---|---|
-| `/login` | public | `Login` (also the default route for `/` and unknown paths) |
+| `/login` | public | `Login` (also the default route for `/`) |
 | `/register` | public | `Register` |
 | `/logout` | public | `Logout` |
 | `/dashboard` | `PrivateRoute` | `Dashboard` |
@@ -72,7 +74,7 @@ response 401 ──axios interceptor──► localStorage.removeItem('token')
 
 `src/api.js` is the only place that knows the backend URL. Conventions:
 
-- `baseURL = process.env.REACT_APP_API_URL || 'http://localhost:3000'`
+- `baseURL = import.meta.env.VITE_API_URL || 'http://localhost:3000'`
 - `getErrorMessage(err, fallback)` turns the backend's error shapes into one
   string the UI can render:
   `400 {"error":"Invalid input","details":[...]}` → `details.join(', ')`;
@@ -88,17 +90,17 @@ global store yet — and why each list page refetches after a mutation.
 |---|---|
 | Request fails | `<Alert variant="danger">` with `getErrorMessage()` |
 | Loading | Bootstrap `<Spinner>` |
-| Empty gallery | "No NFTs yet" card (`Gallery.js`) |
+| Empty gallery | "No NFTs yet" card (`Gallery.jsx`) |
 | Not authorised (backend `403`) | Error alert — no dedicated 403 page yet (`⚠️`) |
-| Unknown route | Falls through to `/` → login screen |
+| Unknown route | No catch-all route: navbar with an empty page (`⚠️`) |
 | Invalid JWT stored | `getUser()` returns `null` → `PrivateRoute` sends to `/login` |
 
 ## Constraints
 
 | Item | Note |
 |---|---|
-| CRA is unmaintained | `react-scripts` 5 prints a `babel-preset-react-app` notice; migrating (Vite/Next) is a separate project |
-| No TypeScript | All files are `.js` with runtime-only validation |
+| Env prefix | Only `VITE_` variables reach the browser, inlined at build time |
+| No TypeScript | All files are `.js`/`.jsx` (JSX only in `.jsx`) with runtime-only validation |
 | No ownership model in UI | Gallery shows global NFTs with no "mine" concept — the API has no `uploadedBy` |
 | No pagination | `GET /api/nfts` / `GET /api/users` return everything; the UI renders all |
-| Port coupling | Frontend port must match the backend's `CORS_ORIGIN` |
+| Port coupling | Frontend port (`vite.config.mjs`) must match the backend's `CORS_ORIGIN` |

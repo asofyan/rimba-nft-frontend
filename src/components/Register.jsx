@@ -64,7 +64,7 @@ const Register = () => {
                 required
               />
               <Form.Text muted>
-                Wallet address to receive NFTs (use a Ganache account for local dev).
+                Wallet address to receive NFTs (use a Hardhat node account for local dev).
               </Form.Text>
             </Form.Group>
 

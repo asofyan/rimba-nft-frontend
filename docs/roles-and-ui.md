@@ -39,10 +39,10 @@ Gallery/Upload and is redirected away from `/users`.
 | Concern | File | Mechanism |
 |---|---|---|
 | Role helpers | `src/auth.js` | `getUser()` decodes the JWT; `hasRole(...)`, `isSuperAdmin()`, `canSell()` derive booleans |
-| Navigation | `src/App.js` | `canSell()` → Upload link; `isSuperAdmin()` → Users link |
-| Route guard | `src/components/PrivateRoute.js` | `roles` prop; wrong role → `<Navigate to="/dashboard" />` instead of a 403 screen |
-| Mint button | `src/components/Gallery.js` | rendered only when `canSell()` |
-| Dashboard shortcuts | `src/components/Dashboard.js` | upload/admin card rendered only when `canSell()` |
+| Navigation | `src/App.jsx` | `canSell()` → Upload link; `isSuperAdmin()` → Users link |
+| Route guard | `src/components/PrivateRoute.jsx` | `roles` prop; wrong role → `<Navigate to="/dashboard" />` instead of a 403 screen |
+| Mint button | `src/components/Gallery.jsx` | rendered only when `canSell()` |
+| Dashboard shortcuts | `src/components/Dashboard.jsx` | upload/admin card rendered only when `canSell()` |
 
 Design rules that keep this predictable:
 
