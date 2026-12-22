@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { formatEther, parseEther } = require('viem');
 const {
-  ADDRESS, API, SEAPORT, api, buy, list, login, measure, mint, orderStatus, ownerOf, read, readTable, reject,
+  ADDRESS, API, SEAPORT, api, buy, fillListing, list, login, measure, mint, orderStatus, ownerOf, read, readTable, refused, reject,
   sendDirect, until, upload, wethOf,
 } = require('./helper.cjs');
 
@@ -22,6 +22,7 @@ exports.run = async (stack, step, note) => {
   let tokenId;
   let oldListing;
   let offer;
+  let ownOffer;
 
   // Kartu yang tampil, berurutan
   const shown = () => page.getByRole('link', { name: /^(Rimba|Kebun) / }).allInnerTexts();
@@ -186,5 +187,43 @@ exports.run = async (stack, step, note) => {
     await bidder.goto(`/profile/${ADDRESS.bidder}`);
     await page.getByRole('link', { name: MERANTI }).waitFor();
     assert.equal((await fetch(`${API}/api/activities?nftId=${ids[MERANTI]}&type=cancel`).then((r) => r.json())).total, 1);
+  });
+
+  await step('a buyer with an open offer buys the NFT directly: seller and royalty are paid exactly', async () => {
+    const { page: buyerPage } = buyer;
+    await buyer.goto(`/nfts/${ids[ULIN]}`);
+    await buyerPage.getByLabel('Offer (WETH)', { exact: true }).fill('2');
+    const wrapped = await measure(stack, async () => {
+      await buyer.button('Make offer').click();
+      await buyer.sees('Your offer is active.');
+    });
+    assert.equal(wrapped.eth.buyer, parseEther('-1.075')); // hanya kekurangan dari 0.925 WETH yang dibungkus
+    assert.equal(await wethOf(stack, 'buyer'), parseEther('2'));
+    [ownOffer] = (await api(`/api/orders?nftId=${ids[ULIN]}&kind=offer&status=active`)).items;
+    assert.equal(ownOffer.offerer, ADDRESS.buyer);
+
+    const { eth, weth } = await measure(stack, () => buy(buyer, ids[ULIN]));
+    assert.deepEqual(eth, { fee: parseEther('0.25'), creator: parseEther('9.75'), buyer: parseEther('-10'), bidder: 0n });
+    assert.deepEqual(weth, NOTHING);
+    // Offer lama tertidur, tetapi belum batal: ia hidup lagi begitu NFT dijual
+    assert.deepEqual(await orderStatus(stack, ownOffer.orderHash), { cancelled: false, filled: false });
+  });
+
+  await step('that offer must be cancelled on the page before relisting, then relisting works', async () => {
+    const { tokenId: ulin } = await api(`/api/nfts/${ids[ULIN]}`);
+    await fillListing(buyer, ids[ULIN], '12');
+    await refused(stack, buyer, 'List for sale', /older offers? .*[Cc]ancel/);
+    assert.notEqual(await read(stack, config.collection, 'getApproved', [BigInt(ulin)]), SEAPORT);
+    await buyer.button('Cancel old offer').click();
+    await buyer.sees('Order cancelled.');
+    assert.deepEqual(await orderStatus(stack, ownOffer.orderHash), { cancelled: true, filled: false });
+    // Harga yang sudah diisi tetap ada, jadi cukup klik lagi
+    await buyer.button('List for sale').click();
+    await buyer.sees('Your NFT is listed for sale.');
+    const { listing } = await api(`/api/nfts/${ids[ULIN]}`);
+    assert.equal(listing.priceWei, String(parseEther('12')));
+    assert.deepEqual(await stats(), {
+      items: 3, owners: 3, floorWei: String(parseEther('12')), volumeWei: String(parseEther('12')), sales: 3,
+    });
   });
 };

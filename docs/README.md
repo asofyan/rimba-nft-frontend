@@ -6,7 +6,7 @@ app is built and where it is going*.
 
 | File | Contents | Update when |
 |---|---|---|
-| [architecture.md](architecture.md) | Stack, module map, routing, auth/token flow, API layer, error handling | A component, route, or data flow changes |
+| [architecture.md](architecture.md) | Stack, module map, routing, auth, mint and trade flows, safety guards, API layer, error handling | A component, route, or data flow changes |
 | [roles-and-ui.md](roles-and-ui.md) | What each role sees, where the UI is gated, and why gating is cosmetic | Roles or navigation change |
 | [development-state.md](development-state.md) | Phase status, known gaps, decision log, verification commands | Every meaningful change |
 

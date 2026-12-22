@@ -1,7 +1,7 @@
 import api from './api';
 
-const failWith = (status) => async (config) => {
-  throw Object.assign(new Error(`status ${status}`), { config, response: { status } });
+const failWith = (status, data) => async (config) => {
+  throw Object.assign(new Error(`status ${status}`), { config, response: { status, data } });
 };
 
 beforeEach(() => {
@@ -31,6 +31,18 @@ test.each([
   await expect(api.post(url, {}, { adapter: failWith(401) })).rejects.toThrow('status 401');
   expect(localStorage.getItem('token')).toBe('jwt');
   expect(window.location.href).toBe('/dashboard');
+});
+
+test('403 Invalid token (mis. JWT_SECRET diganti) mengakhiri sesi', async () => {
+  await expect(api.get('/api/me', { adapter: failWith(403, { error: 'Invalid token' }) })).rejects.toThrow();
+  expect(localStorage.getItem('token')).toBeNull();
+  expect(window.location.href).toBe('/login');
+});
+
+test('403 karena hak akses tidak mengakhiri sesi', async () => {
+  const data = { error: 'Forbidden: insufficient permissions' };
+  await expect(api.get('/api/users', { adapter: failWith(403, data) })).rejects.toThrow();
+  expect(localStorage.getItem('token')).toBe('jwt');
 });
 
 test('error selain 401 tidak mengakhiri sesi', async () => {
