@@ -13,6 +13,7 @@ const NFTForm = () => {
   const [form, setForm] = useState({ name: '', description: '', bidPrice: '', attributes: '' });
   const [image, setImage] = useState(null);
   const [currentImage, setCurrentImage] = useState('');
+  const [minted, setMinted] = useState(false); // metadata terkunci setelah mint
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(isEdit); // edit mode: muat data dulu
   const [saving, setSaving] = useState(false);
@@ -20,14 +21,9 @@ const NFTForm = () => {
   useEffect(() => {
     if (!isEdit) return;
     api
-      .get('/api/nfts')
+      .get(`/api/nfts/${id}`)
       .then((res) => {
-        const nft = res.data.find((n) => n._id === id);
-        if (!nft) {
-          setError('NFT not found');
-          setLoading(false);
-          return;
-        }
+        const nft = res.data;
         setForm({
           name: nft.name || '',
           description: nft.description || '',
@@ -38,6 +34,7 @@ const NFTForm = () => {
               : '',
         });
         setCurrentImage(nft.image || '');
+        setMinted(nft.minted);
         setLoading(false);
       })
       .catch((err) => {
@@ -66,12 +63,13 @@ const NFTForm = () => {
     setSaving(true);
     try {
       if (isEdit) {
-        await api.put(`/api/nfts/${id}`, {
+        const bidPrice = form.bidPrice === '' ? undefined : Number(form.bidPrice);
+        const metadata = {
           name: form.name,
           description: form.description,
-          bidPrice: form.bidPrice === '' ? undefined : Number(form.bidPrice),
           ...(parsedAttributes !== undefined ? { attributes: JSON.stringify(parsedAttributes) } : {}),
-        });
+        };
+        await api.put(`/api/nfts/${id}`, minted ? { bidPrice } : { ...metadata, bidPrice });
       } else {
         const data = new FormData();
         data.append('name', form.name);
@@ -84,7 +82,7 @@ const NFTForm = () => {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
       }
-      navigate('/nfts');
+      navigate(isEdit ? `/nfts/${id}` : '/nfts/mine');
     } catch (err) {
       setError(getErrorMessage(err, isEdit ? 'Update failed' : 'Upload failed'));
     } finally {
@@ -109,6 +107,11 @@ const NFTForm = () => {
           <h2>{isEdit ? 'Edit NFT' : 'Upload NFT'}</h2>
           {error && <Alert variant="danger">{error}</Alert>}
 
+          {minted && (
+            <Alert variant="info">
+              This NFT is minted, so its metadata is fixed. Only the bid price can change.
+            </Alert>
+          )}
           <Form onSubmit={handleSubmit}>
             <Form.Group controlId="formName" className="mb-3">
               <Form.Label>Name</Form.Label>
@@ -118,6 +121,7 @@ const NFTForm = () => {
                 onChange={handleChange}
                 placeholder="e.g. Rimba Hijau"
                 required
+                disabled={minted}
               />
             </Form.Group>
 
@@ -130,6 +134,7 @@ const NFTForm = () => {
                 value={form.description}
                 onChange={handleChange}
                 required
+                disabled={minted}
               />
             </Form.Group>
 
@@ -154,6 +159,7 @@ const NFTForm = () => {
                 value={form.attributes}
                 onChange={handleChange}
                 placeholder='[{"trait_type":"Species","value":"Meranti"}]'
+                disabled={minted}
               />
             </Form.Group>
 
@@ -184,7 +190,7 @@ const NFTForm = () => {
               <Button variant="primary" type="submit" disabled={saving}>
                 {saving ? 'Saving…' : isEdit ? 'Save Changes' : 'Upload'}
               </Button>
-              <Button as={Link} to="/nfts" variant="outline-secondary">
+              <Button as={Link} to={isEdit ? `/nfts/${id}` : '/nfts'} variant="outline-secondary">
                 Cancel
               </Button>
             </div>
