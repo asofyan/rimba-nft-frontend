@@ -1,20 +1,28 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Container, Row, Col, Card, Button, Alert, Spinner } from 'react-bootstrap';
 import api, { getErrorMessage } from '../api';
-import { getUser, canSell } from '../auth';
+import { getUser, getWalletAddress, canSell } from '../auth';
+import WalletLink from './WalletLink';
 
 const Dashboard = () => {
   const user = getUser();
+  const walletAddress = getWalletAddress();
+  const navigate = useNavigate();
   const [balance, setBalance] = useState(null);
   const [error, setError] = useState('');
 
+  // Dimuat ulang setelah wallet ditautkan, karena alamat saldo ikut berubah
   useEffect(() => {
+    setError('');
     api
       .get('/api/wallet/balance')
       .then((res) => setBalance(res.data))
       .catch((err) => setError(getErrorMessage(err, 'Failed to load wallet balance')));
-  }, []);
+  }, [walletAddress]);
+
+  // Navigasi ulang membuat navbar dan halaman ini membaca token baru
+  const handleLinked = () => navigate('/dashboard', { replace: true });
 
   return (
     <Container className="mt-4">
@@ -49,6 +57,12 @@ const Dashboard = () => {
             </Card.Body>
           </Card>
         </Col>
+
+        {!walletAddress && (
+          <Col md={6} lg={4}>
+            <WalletLink onLinked={handleLinked} />
+          </Col>
+        )}
 
         <Col md={6} lg={4}>
           <Card className="mb-3">

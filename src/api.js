@@ -13,11 +13,14 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// 401 dari endpoint SIWE berarti tanda tangan ditolak, bukan sesi berakhir
+const isSiweRequest = (config) => Boolean(config?.url?.startsWith('/api/auth/siwe/'));
+
 // Token invalid/kedaluwarsa → bersihkan & paksa login
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401 && window.location.pathname !== '/login') {
+    if (err.response?.status === 401 && !isSiweRequest(err.config) && window.location.pathname !== '/login') {
       localStorage.removeItem('token');
       window.location.href = '/login';
     }
