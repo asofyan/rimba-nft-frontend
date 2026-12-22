@@ -1,40 +1,39 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Container, Row, Col, Card, Button, Alert, Spinner, Badge } from 'react-bootstrap';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Container, Row, Col, Card, Button, Alert, Spinner, Badge, Form, Pagination } from 'react-bootstrap';
 import api, { getErrorMessage } from '../api';
-import { canSell } from '../auth';
+import { canSell, getUser } from '../auth';
+import NFTActions from './NFTActions';
 
-const Gallery = () => {
-  const [nfts, setNfts] = useState(null);
+const PAGE_SIZE = 12;
+
+// Galeri publik. Dengan prop `mine`, hanya NFT yang di-upload user yang login.
+// Halaman dan urutan disimpan di URL supaya tombol Back dan tautan tetap benar.
+const Gallery = ({ mine = false }) => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const page = Number(searchParams.get('page')) || 1;
+  const sort = searchParams.get('sort') || 'newest';
+  const uploadedBy = mine ? getUser()?.id : undefined;
+
+  const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [mintingId, setMintingId] = useState(null);
   const [mintResult, setMintResult] = useState(null);
-  const seller = canSell();
 
-  const loadNfts = () => {
+  useEffect(() => {
+    let ignore = false; // abaikan jawaban lama bila halaman sudah berganti
+    setError('');
     api
-      .get('/api/nfts')
-      .then((res) => setNfts(res.data))
-      .catch((err) => setError(getErrorMessage(err, 'Failed to load NFTs')));
-  };
+      .get('/api/nfts', { params: { page, limit: PAGE_SIZE, sort, uploadedBy } })
+      .then((res) => !ignore && setData(res.data))
+      .catch((err) => !ignore && setError(getErrorMessage(err, 'Failed to load NFTs')));
+    return () => {
+      ignore = true;
+    };
+  }, [page, sort, uploadedBy]);
 
-  useEffect(loadNfts, []);
-
-  const handleMint = async (nft) => {
-    setMintingId(nft._id);
-    setMintResult(null);
-    try {
-      const res = await api.post('/api/nfts/mint', { metadataURI: nft.metadataURL });
-      setMintResult({
-        type: 'success',
-        text: `NFT minted! Tx: ${String(res.data.receipt.transactionHash).slice(0, 18)}…`,
-      });
-      loadNfts();
-    } catch (err) {
-      setMintResult({ type: 'danger', text: getErrorMessage(err, 'Minting failed') });
-    } finally {
-      setMintingId(null);
-    }
+  const handleMinted = (nft) => {
+    setData((prev) => ({ ...prev, items: prev.items.map((n) => (n._id === nft._id ? nft : n)) }));
+    setMintResult({ type: 'success', text: `NFT minted! Tx: ${nft.mintTxHash.slice(0, 18)}…` });
   };
 
   if (error) {
@@ -45,7 +44,7 @@ const Gallery = () => {
     );
   }
 
-  if (!nfts) {
+  if (!data) {
     return (
       <Container className="mt-4 text-center">
         <Spinner animation="border" role="status">
@@ -58,12 +57,22 @@ const Gallery = () => {
   return (
     <Container className="mt-4">
       <div className="d-flex justify-content-between align-items-center mb-3">
-        <h2>NFT Gallery</h2>
-        {seller && (
-          <Button as={Link} to="/nfts/new" variant="success">
-            + Upload NFT
-          </Button>
-        )}
+        <h2>{mine ? 'My NFTs' : 'NFT Gallery'}</h2>
+        <div className="d-flex gap-2">
+          <Form.Select
+            aria-label="Sort"
+            value={sort}
+            onChange={(e) => setSearchParams({ sort: e.target.value })}
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </Form.Select>
+          {canSell() && (
+            <Button as={Link} to="/nfts/new" variant="success" className="text-nowrap">
+              + Upload NFT
+            </Button>
+          )}
+        </div>
       </div>
 
       {mintResult && (
@@ -72,13 +81,13 @@ const Gallery = () => {
         </Alert>
       )}
 
-      {nfts.length === 0 ? (
+      {data.items.length === 0 ? (
         <Alert variant="info">
-          No NFTs yet.{seller && ' Upload your first asset to get started!'}
+          No NFTs here.{canSell() && ' Upload your first asset to get started!'}
         </Alert>
       ) : (
         <Row xs={1} md={2} lg={3} className="g-4">
-          {nfts.map((nft) => (
+          {data.items.map((nft) => (
             <Col key={nft._id}>
               <Card className="h-100">
                 {nft.image && (
@@ -91,13 +100,14 @@ const Gallery = () => {
                 )}
                 <Card.Body className="d-flex flex-column">
                   <div className="d-flex justify-content-between align-items-start">
-                    <Card.Title>{nft.name}</Card.Title>
+                    <Card.Title>
+                      <Link to={`/nfts/${nft._id}`}>{nft.name}</Link>
+                    </Card.Title>
                     <Badge bg={nft.minted ? 'success' : 'secondary'}>
                       {nft.minted ? 'Minted' : 'Not minted'}
                     </Badge>
                   </div>
                   <Card.Text className="text-muted flex-grow-1">{nft.description}</Card.Text>
-
                   {nft.bidPrice != null && (
                     <Card.Text className="mb-2">
                       <strong>Bid price:</strong> {nft.bidPrice} ETH
@@ -114,28 +124,32 @@ const Gallery = () => {
                     </div>
                   )}
 
-                  {seller && (
-                    <div className="d-flex gap-2 mt-auto">
-                      {!nft.minted && (
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          onClick={() => handleMint(nft)}
-                          disabled={mintingId === nft._id}
-                        >
-                          {mintingId === nft._id ? 'Minting…' : 'Mint'}
-                        </Button>
-                      )}
-                      <Button as={Link} to={`/nfts/${nft._id}/edit`} variant="outline-secondary" size="sm">
-                        Edit
-                      </Button>
-                    </div>
-                  )}
+                  <NFTActions
+                    nft={nft}
+                    onMinted={handleMinted}
+                    onError={(text) => setMintResult({ type: 'danger', text })}
+                  />
                 </Card.Body>
               </Card>
             </Col>
           ))}
         </Row>
+      )}
+
+      {data.totalPages > 1 && (
+        <Pagination className="mt-4 justify-content-center">
+          <Pagination.Prev
+            disabled={page <= 1}
+            onClick={() => setSearchParams({ sort, page: page - 1 })}
+          />
+          <Pagination.Item active>
+            {page} / {data.totalPages}
+          </Pagination.Item>
+          <Pagination.Next
+            disabled={page >= data.totalPages}
+            onClick={() => setSearchParams({ sort, page: page + 1 })}
+          />
+        </Pagination>
       )}
     </Container>
   );

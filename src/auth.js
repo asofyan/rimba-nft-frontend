@@ -38,6 +38,10 @@ export const isSuperAdmin = () => hasRole(ROLES.SUPERADMIN);
 // Kemampuan jual/mint: SuperAdmin dan Subscriber
 export const canSell = () => hasRole(ROLES.SUPERADMIN, ROLES.SUBSCRIBER);
 
+// Mint dan edit: SuperAdmin untuk semua NFT, Subscriber hanya untuk upload-nya sendiri
+export const canManage = (nft) =>
+  isSuperAdmin() || (hasRole(ROLES.SUBSCRIBER) && nft.uploadedBy != null && nft.uploadedBy === getUser().id);
+
 export const logout = () => {
   localStorage.removeItem('token');
 };
