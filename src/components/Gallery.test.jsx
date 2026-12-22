@@ -57,7 +57,7 @@ test('uploader bisa mint dan melihat hash transaksi', async () => {
   renderGallery();
   await confirmMint();
   expect(await screen.findByText(/0x1234567890abcdef/)).toBeInTheDocument();
-  expect(mintNft).toHaveBeenCalledWith({ nftId: '1', royaltyBps: 0, walletAddress: '0xA1' });
+  expect(mintNft).toHaveBeenCalledWith(expect.objectContaining({ nftId: '1', royaltyBps: 0, walletAddress: '0xA1' }));
   expect(screen.getByText('Minted')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Mint' })).not.toBeInTheDocument();
 });

@@ -78,9 +78,10 @@ async function connectTrusted(walletAddress) {
 }
 
 // Simulasi dulu agar kegagalan muncul sebagai pesan, bukan transaksi yang membuang gas.
-async function send({ client, wallet, address: account }, request) {
+async function send({ client, wallet, address: account }, request, onSent) {
   const { request: simulated } = await client.simulateContract({ ...request, account });
   const hash = await wallet.writeContract({ ...simulated, account });
+  onSent?.(hash);
   let replaced = false;
   const receipt = await client
     .waitForTransactionReceipt({ hash, onReplaced: ({ reason }) => (replaced = reason !== 'repriced') })
@@ -253,19 +254,21 @@ export function assertOrderMatches(order, expected, config, royalty) {
 /**
  * Mint dari wallet user. royaltyBps: bilangan bulat 0-1000.
  * Selesai saat transaksi masuk blok; `minted` di API menyusul lewat indexer. Mengembalikan hash transaksi.
+ * onSent(hash) dipanggil begitu wallet mengirimnya, sebelum masuk blok.
  */
-export async function mintNft({ nftId, royaltyBps, walletAddress }) {
+export async function mintNft({ nftId, royaltyBps, walletAddress, onSent }) {
   if (!Number.isInteger(royaltyBps) || royaltyBps < 0 || royaltyBps > MAX_ROYALTY_BPS) {
     throw new WalletError('BAD_ROYALTY', 'Royalty must be between 0% and 10%.');
   }
   const session = await connectTrusted(walletAddress);
   const { data } = await api.post(`/api/nfts/${nftId}/mint`); // mengunci metadata 10 menit
-  return send(session, {
+  const request = {
     address: session.config.collection,
     abi: collectionAbi,
     functionName: 'mint',
     args: [data.tokenURI, BigInt(royaltyBps)],
-  });
+  };
+  return send(session, request, onSent);
 }
 
 /**

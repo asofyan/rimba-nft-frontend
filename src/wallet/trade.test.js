@@ -241,6 +241,14 @@ describe('mintNft', () => {
     expect(sent()).toMatchObject([{ functionName: 'mint', args: ['ipfs://x', 500n] }]);
   });
 
+  test('hash dilaporkan sebelum menunggu blok, supaya tidak hilang saat halaman dimuat ulang', async () => {
+    api.post.mockResolvedValue({ data: { tokenURI: 'ipfs://x' } });
+    session.client.waitForTransactionReceipt.mockReturnValue(new Promise(() => {}));
+    const onSent = vi.fn();
+    mintNft({ nftId: 'n1', royaltyBps: 500, walletAddress: ME, onSent });
+    await vi.waitFor(() => expect(onSent).toHaveBeenCalledWith('0xhash'));
+  });
+
   test.each([-1, 1001, 2.5, NaN, '500'])('royalti %s ditolak sebelum metadata dikunci', async (royaltyBps) => {
     await expect(mintNft({ nftId: 'n1', royaltyBps, walletAddress: ME })).rejects.toMatchObject({ code: 'BAD_ROYALTY' });
     expect(api.post).not.toHaveBeenCalled();
