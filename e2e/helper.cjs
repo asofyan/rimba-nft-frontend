@@ -196,10 +196,8 @@ async function startStack({ backendDir, dir, pinned = false }) {
       VITE_COLLECTION_ADDRESS: pinned ? stack.config.collection : '',
     };
     await finish(launch(dir, 'build', vite, ['build', '--outDir', site, '--emptyOutDir'], { cwd: FRONTEND, env }), 'Build');
-    running.web = launch(dir, 'web', vite, ['preview', '--outDir', site, '--port', String(PORTS.web), '--strictPort'], {
-      cwd: FRONTEND,
-      env,
-    });
+    // Root sendiri: Vite hanya mengizinkan satu preview per proyek, dan user bisa sedang menjalankannya
+    running.web = launch(dir, 'web', vite, ['preview', '--outDir', site, '--port', String(PORTS.web), '--strictPort'], { cwd: dir });
     await until('website', async () => (await fetch(WEB)).ok);
 
     browser = await chromium.launch({ channel: CHROME, headless: true });

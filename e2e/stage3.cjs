@@ -104,11 +104,13 @@ exports.run = async (stack, step, note) => {
     const since = Date.now();
     await until('API shows the new owner', async () => (await api(`/api/nfts/${id}`)).owner === ADDRESS.buyer);
     note(`owner correct ${Date.now() - since} ms after the server came back`);
+    // Riwayat ditulis sesaat setelah pemilik
+    await until('transfer is recorded', async () => (await api(`/api/activities?nftId=${id}`)).total === 2);
+    const { items } = await api(`/api/activities?nftId=${id}`);
+    assert.deepEqual(items.map((a) => a.type), ['transfer', 'mint']);
     await creator.goto(`/nfts/${id}`);
     await page.getByRole('row', { name: `Owner ${ADDRESS.buyer}` }).waitFor();
     await page.getByRole('row', { name: /^Transfer / }).waitFor();
-    const { items } = await api(`/api/activities?nftId=${id}`);
-    assert.deepEqual(items.map((a) => a.type), ['transfer', 'mint']);
     await creator.goto(`/profile/${ADDRESS.buyer}`);
     await page.getByRole('link', { name: 'Rimba Meranti' }).waitFor();
   });
@@ -118,7 +120,8 @@ exports.run = async (stack, step, note) => {
     await stack.resetChain();
     assert.equal((await api('/api/config')).collection, collection);
     await until('API releases the token', async () => !(await api(`/api/nfts/${id}`)).minted);
-    assert.deepEqual((await api(`/api/activities?nftId=${id}`)).items, []);
+    // Indexer melepas NFT dulu, baru menghapus riwayat lama
+    await until('old history is gone', async () => (await api(`/api/activities?nftId=${id}`)).total === 0);
     await creator.goto(`/nfts/${id}`);
     await creator.sees('Not minted');
     const again = await mint(creator, id, 5);
