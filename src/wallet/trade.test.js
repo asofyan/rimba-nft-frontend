@@ -15,7 +15,7 @@ const FEE = '0x22d491Bde2303f2f43325b2108D26f1eAbA1e32b';
 const CREATOR = '0xd03ea8624C8C5987235048901fB614fDcA89b117';
 const STRANGER = '0x95cED938F7991cd0dFcb48F0a06a40FA1aF46EBC';
 const BASE_WETH = '0x4200000000000000000000000000000000000006';
-const config = { chainId: 1337, collection: COLLECTION, weth: WETH, seaport: SEAPORT, feeBps: 250 };
+const config = { chainId: 1337, collection: COLLECTION, weth: WETH, seaport: SEAPORT, feeBps: 250, feeRecipient: FEE };
 
 const item = (itemType, token, id, amount) => ({
   itemType, token, identifierOrCriteria: id, startAmount: amount, endAmount: amount,
@@ -58,8 +58,12 @@ let chain; // jawaban readContract
 let session;
 const sent = () => session.wallet.writeContract.mock.calls.map(([{ functionName, args, value }]) => ({ functionName, args, value }));
 
+afterEach(() => vi.unstubAllEnvs());
+
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubEnv('VITE_FEE_RECIPIENT', '');
+  vi.stubEnv('VITE_COLLECTION_ADDRESS', '');
   chain = { getApproved: zeroAddress, balanceOf: 0n, allowance: 0n, royaltyInfo: royalty };
   session = {
     address: ME,
@@ -74,6 +78,10 @@ beforeEach(() => {
   connectAs.mockResolvedValue(session);
 });
 
+const pin = (fee = '', collection = '') => {
+  vi.stubEnv('VITE_FEE_RECIPIENT', fee);
+  vi.stubEnv('VITE_COLLECTION_ADDRESS', collection);
+};
 const amount = (target, value) => Object.assign(target, { startAmount: value, endAmount: value });
 
 describe('assertOrderMatches', () => {
@@ -97,6 +105,8 @@ describe('assertOrderMatches', () => {
     ['penerima NFT', 'offer', (o) => { o.components.consideration[0].recipient = STRANGER; }],
     ['penerima royalti listing', 'listing', (o) => { o.components.consideration[2].recipient = STRANGER; }],
     ['penerima royalti offer', 'offer', (o) => { o.components.consideration[2].recipient = STRANGER; }],
+    ['penerima fee listing', 'listing', (o) => { o.components.consideration[1].recipient = STRANGER; }],
+    ['penerima fee offer', 'offer', (o) => { o.components.consideration[1].recipient = STRANGER; }],
     ['jumlah royalti', 'offer', (o) => { amount(o.components.consideration[2], '51'); }],
     ['royalti dihapus', 'offer', (o) => { o.components.consideration.pop(); }],
     ['fee lebih besar dari layar', 'listing', (o) => { amount(o.components.consideration[0], '924'); amount(o.components.consideration[1], '26'); }],
@@ -159,7 +169,60 @@ describe('config dari server', () => {
   });
 
   test('Base Sepolia dengan WETH resmi diterima', async () => {
+    pin(FEE, COLLECTION);
     expect(await cancel({ chainId: 84532, weth: BASE_WETH })).toBe('0xhash');
+  });
+});
+
+describe('alamat yang dikunci saat build', () => {
+  const buy = async (changes) => {
+    session.config = { ...config, ...changes };
+    api.get.mockResolvedValue({ data: { order: makeOrder('listing') } });
+    return fulfillOrder({ orderHash: '0xabc', expected: seen('listing'), walletAddress: ME });
+  };
+  const PUBLIC = { chainId: 84532, weth: BASE_WETH };
+
+  test('penerima fee yang dikunci mengalahkan jawaban server', async () => {
+    pin(STRANGER);
+    await expect(buy()).rejects.toMatchObject({ code: 'ORDER_CHANGED' });
+    expect(sent()).toEqual([]);
+    pin(FEE.toLowerCase()); // format alamat tidak berpengaruh
+    expect(await buy({ feeRecipient: STRANGER })).toBe('0xhash');
+  });
+
+  test('koleksi lain ditolak sebelum approve, mint, atau beli', async () => {
+    pin('', STRANGER);
+    await expect(buy()).rejects.toMatchObject({ code: 'BAD_COLLECTION' });
+    await expect(mintNft({ nftId: 'n1', royaltyBps: 0, walletAddress: ME })).rejects.toMatchObject({ code: 'BAD_COLLECTION' });
+    expect(api.post).not.toHaveBeenCalled();
+    expect(sent()).toEqual([]);
+    pin('', COLLECTION);
+    expect(await buy()).toBe('0xhash');
+  });
+
+  test.each([
+    ['keduanya kosong', '', ''],
+    ['penerima fee kosong', '', COLLECTION],
+    ['koleksi kosong', FEE, ''],
+  ])('jaringan publik menuntut keduanya: %s', async (_, fee, collection) => {
+    pin(fee, collection);
+    await expect(buy(PUBLIC)).rejects.toMatchObject({ code: 'NOT_CONFIGURED' });
+    expect(sent()).toEqual([]);
+  });
+
+  test('jaringan publik dengan keduanya', async () => {
+    pin(FEE, COLLECTION);
+    expect(await buy(PUBLIC)).toBe('0xhash');
+  });
+
+  test('alamat rusak ditolak, bukan diabaikan', async () => {
+    pin('0x123');
+    await expect(buy()).rejects.toMatchObject({ code: 'NOT_CONFIGURED' });
+  });
+
+  test('server lama tanpa feeRecipient hanya diterima di chain lokal', async () => {
+    expect(await buy({ feeRecipient: undefined })).toBe('0xhash');
+    await expect(buy({ feeRecipient: null })).rejects.toMatchObject({ code: 'ORDER_CHANGED' });
   });
 });
 

@@ -8,7 +8,7 @@ export { getSelectedWallet, listWallets, onWalletsChange, selectWallet } from '.
 
 let configPromise;
 
-/** GET /api/config, disimpan setelah berhasil: { chainId, rpcUrl, seaport, collection, weth, feeBps }. */
+/** GET /api/config, disimpan setelah berhasil: { chainId, rpcUrl, seaport, collection, weth, feeBps, feeRecipient? }. */
 export function getConfig() {
   configPromise ??= api
     .get('/api/config')

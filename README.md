@@ -45,6 +45,12 @@ VITE_API_URL=http://localhost:3000
 | Variable | Default | Purpose |
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:3000` | Backend base URL. No trailing slash. Used by `src/api.js` |
+| `VITE_FEE_RECIPIENT` | empty | Marketplace fee address. When set, orders that pay the fee to any other address are refused. **Required on public chains** |
+| `VITE_COLLECTION_ADDRESS` | empty | NFT contract. When set, minting and trading on any other contract are refused. **Required on public chains** |
+
+The last two are fixed in the build on purpose: a hacked API then cannot redirect
+money or approvals. Without `VITE_FEE_RECIPIENT` the local chain uses `feeRecipient`
+from `GET /api/config`.
 
 The port is not an environment variable: it is set in `vite.config.mjs`
 (`server.port` and `preview.port`, both `3001` with `strictPort`).

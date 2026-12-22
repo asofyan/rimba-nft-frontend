@@ -1,5 +1,5 @@
 // Memuat viem: dari komponen, pakai `await import('../wallet/trade')`.
-import { parseAbi, zeroAddress, zeroHash } from 'viem';
+import { getAddress, isAddress, parseAbi, zeroAddress, zeroHash } from 'viem';
 import api from '../api';
 import { collectionAbi, seaportAbi, wethAbi } from './abi';
 import { WalletError } from './errors';
@@ -43,7 +43,27 @@ const ORDER_TYPES = {
   ConsiderationItem: [...ITEM_FIELDS, field('address', 'recipient')],
 };
 
-/** connectAs, lalu tolak chain, Seaport, atau WETH yang tidak dikenal. */
+/** Alamat dari variabel build, atau null bila kosong. */
+function pinned(name, value) {
+  if (!value) return null;
+  if (!isAddress(value, { strict: false })) throw new WalletError('NOT_CONFIGURED', `${name} is not a valid address.`);
+  return getAddress(value.toLowerCase());
+}
+
+/** Penerima uang dikunci saat build, supaya server yang diretas tidak bisa menggantinya. */
+function pinAddresses(config) {
+  const feeRecipient = pinned('VITE_FEE_RECIPIENT', import.meta.env.VITE_FEE_RECIPIENT);
+  const collection = pinned('VITE_COLLECTION_ADDRESS', import.meta.env.VITE_COLLECTION_ADDRESS);
+  if (config.chainId !== LOCAL_CHAIN && !(feeRecipient && collection)) {
+    throw new WalletError('NOT_CONFIGURED', 'This site was built without its marketplace addresses. Trading is disabled.');
+  }
+  if (collection && config.collection !== collection) {
+    throw new WalletError('BAD_COLLECTION', 'Unexpected collection address.');
+  }
+  return { ...config, feeRecipient: feeRecipient ?? config.feeRecipient };
+}
+
+/** connectAs, lalu tolak chain, Seaport, WETH, atau koleksi yang tidak dikenal. */
 async function connectTrusted(walletAddress) {
   const session = await connectAs(walletAddress);
   const { chainId, seaport, weth } = session.config;
@@ -54,7 +74,7 @@ async function connectTrusted(walletAddress) {
   if (chainId !== LOCAL_CHAIN && weth !== PUBLIC_WETH[chainId]) {
     throw new WalletError('BAD_WETH', 'Unexpected WETH address.');
   }
-  return session;
+  return { ...session, config: pinAddresses(session.config) };
 }
 
 // Simulasi dulu agar kegagalan muncul sebagai pesan, bukan transaksi yang membuang gas.
@@ -169,7 +189,8 @@ const readRoyalty = ({ client, config }, tokenId, priceWei) =>
 /**
  * Periksa setiap bagian order terhadap layar dan chain; jangan percaya API begitu saja.
  * expected: { kind, tokenId, priceWei, offerer, feeWei?, royaltyWei? } yang dilihat user.
- * royalty: hasil readRoyalty. Penerima fee tidak ada di config, jadi hanya jumlahnya yang dibatasi.
+ * royalty: hasil readRoyalty. config.feeRecipient: dari build, atau dari server di chain lokal;
+ * undefined berarti server lama yang belum mengirimnya.
  */
 export function assertOrderMatches(order, expected, config, royalty) {
   const { kind, components: c } = order;
@@ -221,6 +242,7 @@ export function assertOrderMatches(order, expected, config, royalty) {
       total === price &&
       cuts.length <= 1 &&
       cuts.every(isPayment) &&
+      (config.feeRecipient === undefined || cuts.every((cut) => cut.recipient === config.feeRecipient)) &&
       feeWei <= BigInt(expected.feeWei ?? portion(config.feeBps)) &&
       feeWei <= portion(MAX_FEE_BPS)
     );
