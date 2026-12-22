@@ -130,6 +130,7 @@ bounce you to `/login` (expected).
 | `npm run build` | production bundle in `build/` |
 | `npm run preview` | serves the existing `build/` on port 3001 |
 | `npm test` | one-shot test run (`vitest run`) |
+| `npm run e2e` | browser scenarios against a real backend, contracts and Seaport |
 
 ## Tests and build
 
@@ -144,6 +145,28 @@ npm run build
 - `src/components/Gallery.test.jsx` — minting, who sees **Mint** and **Edit**, paging, sorting, bad page URLs.
 - `src/components/NFTDetail.test.jsx` — token data, mint failure and success, missing NFT.
 - `src/components/NFTForm.test.jsx` — loading one NFT, failed loads, cleared fields, locked metadata after minting.
+
+### End-to-end scenarios
+
+`npm run e2e` builds this app and drives it in headless Chrome with a test wallet.
+It starts its own MongoDB, Hardhat node, backend and web server on ports
+19100-19103 with empty data, then stops them. It works on a temporary copy of the
+backend, so the real `.env`, uploads and database are never touched. Run one
+scenario with `npm run e2e -- stage4`.
+
+- `stage3` - wallet login, upload, mint, server crash, chain reset.
+- `stage4` - list, buy, cancel and exact ETH payouts.
+- `stage5` - search, filters, WETH offers and exact WETH payouts.
+
+Needs Google Chrome and `npm install` in the backend. When a scenario fails, logs
+and screenshots are kept and their folder is printed.
+
+| Variable | Default |
+|---|---|
+| `E2E_BACKEND_DIR` | `../backend` |
+| `E2E_MONGOD` | `../.local/mongodb-macos-x86_64-7.0.14/bin/mongod` |
+| `E2E_BASE_PORT` | `19100` |
+| `E2E_CHROME_CHANNEL` | `chrome` |
 
 ## Documentation
 
