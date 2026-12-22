@@ -27,9 +27,9 @@ const WalletLink = ({ onLinked }) => {
   };
 
   return (
-    <Card className="mb-3">
+    <Card className="h-100">
       <Card.Body>
-        <Card.Title>🔗 Link a wallet</Card.Title>
+        <Card.Title>Link a wallet</Card.Title>
         <Card.Text>
           Link your wallet to mint and trade NFTs, and to sign in without a password. A linked wallet cannot be changed.
         </Card.Text>

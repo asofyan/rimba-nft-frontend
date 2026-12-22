@@ -2,13 +2,24 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
-    <meta name="description" content="Rimba NFT Store" />
+    <meta name="theme-color" content="#0b2c20" />
+    <meta name="description" content="Rimba NFT Store: browse, mint and trade NFTs with your own wallet." />
+    <meta name="color-scheme" content="light dark" />
     <link rel="apple-touch-icon" href="/logo192.png" />
     <link rel="manifest" href="/manifest.json" />
-    <title>Rimba NFT</title>
+    <title>Rimba NFT Store</title>
+    <script>
+      // Tema mengikuti sistem. Dijalankan sebelum halaman digambar supaya tidak berkedip.
+      (() => {
+        const dark = matchMedia('(prefers-color-scheme: dark)');
+        const apply = () => (document.documentElement.dataset.bsTheme = dark.matches ? 'dark' : 'light');
+        apply();
+        dark.addEventListener('change', apply);
+      })();
+    </script>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>

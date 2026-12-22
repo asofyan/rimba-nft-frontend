@@ -1,38 +1,460 @@
-.App {
-  text-align: center;
+/* Tata letak halaman dan komponen. Token warna ada di index.css. */
+
+/* ---------- Kanopi: navbar dan kepala halaman, selalu hijau tua ---------- */
+
+.site-nav,
+.page-header {
+  background: var(--rimba-canopy);
+  color: var(--bs-body-color);
 }
 
-.App-logo {
-  height: 40vmin;
+.site-nav.navbar {
+  --bs-navbar-padding-y: 0.625rem;
+  --bs-navbar-color: #c3d6c9;
+  --bs-navbar-hover-color: #ffffff;
+  --bs-navbar-active-color: #ffffff;
+  --bs-navbar-brand-font-size: 1.375rem;
+  z-index: 10;
+}
+
+.site-nav .navbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--rimba-display);
+  font-weight: 700;
+}
+
+.site-nav .nav-link.active {
+  text-decoration: underline;
+  text-decoration-color: var(--rimba-accent);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.5em;
+}
+
+main {
+  padding-bottom: 5rem;
+}
+
+.page-header {
+  position: relative;
+  overflow: hidden;
+}
+
+.page-header .container {
+  position: relative;
+  padding-block: 2.25rem;
+}
+
+.page-header h1 {
+  margin: 0;
+}
+
+/* Lingkar tumbuh besar yang terpotong tepi kepala halaman */
+.header-rings {
+  position: absolute;
+  width: 46rem;
+  height: 46rem;
+  right: -9rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #6fae8a;
+  opacity: 0.35;
+  overflow: visible;
   pointer-events: none;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .App-logo {
-    animation: App-logo-spin infinite 20s linear;
+.header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.btn-accent {
+  --bs-btn-color: var(--rimba-on-accent);
+  --bs-btn-bg: var(--rimba-accent);
+  --bs-btn-border-color: var(--rimba-accent);
+  --bs-btn-hover-color: var(--rimba-on-accent);
+  --bs-btn-hover-bg: #ffc665;
+  --bs-btn-hover-border-color: #ffc665;
+  --bs-btn-active-color: var(--rimba-on-accent);
+  --bs-btn-active-bg: #ffc665;
+  --bs-btn-active-border-color: #ffc665;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.identity > div {
+  min-width: 0;
+}
+
+.identity .address {
+  margin: 0.375rem 0 0;
+  color: var(--bs-secondary-color);
+}
+
+.avatar {
+  flex: none;
+  width: clamp(4.5rem, 12vw, 7rem);
+  height: clamp(4.5rem, 12vw, 7rem);
+  border-radius: 50%;
+}
+
+.page-header .stat-list {
+  margin-top: 1.75rem;
+}
+
+/* ---------- Lingkar tumbuh: satu pola tetap untuk tiap alamat atau NFT ---------- */
+
+.rings-0 { background: #1d4a35; color: #b9dca4; }
+.rings-1 { background: #5a3423; color: #f0c9a0; }
+.rings-2 { background: #4c2748; color: #eebadf; }
+.rings-3 { background: #17435a; color: #a9dcea; }
+.rings-4 { background: #e39a1b; color: #3b2503; }
+
+/* ---------- Galeri ---------- */
+
+.gallery-header .container {
+  padding-bottom: 4rem;
+}
+
+.explore {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: 'search search' 'toggle sort' 'panel panel' 'results results';
+  gap: 0.75rem;
+}
+
+/* Kotak cari menumpang di tepi bawah kepala halaman */
+.explore-search,
+.explore-sort {
+  position: relative;
+  z-index: 1;
+}
+
+.explore-search {
+  grid-area: search;
+  margin-top: -1.75rem;
+}
+
+.explore-search .form-control {
+  height: 3.5rem;
+  padding-left: 3.25rem;
+  font-size: 1.125rem;
+  border-radius: var(--rimba-radius);
+}
+
+.explore-search svg {
+  position: absolute;
+  left: 1.125rem;
+  top: 1.125rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--bs-secondary-color);
+  pointer-events: none;
+}
+
+.explore-toggle { grid-area: toggle; }
+.explore-sort { grid-area: sort; }
+.explore-panel { grid-area: panel; }
+.explore-results { grid-area: results; min-width: 0; margin-top: 0.5rem; }
+
+.explore-panel:not(.is-open) {
+  display: none;
+}
+
+.filter-group {
+  min-width: 0;
+  margin: 0 0 1.5rem;
+}
+
+.filter-group legend {
+  font-family: var(--rimba-display);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.filter-values {
+  max-height: 15rem;
+  overflow-y: auto;
+  padding: 0.25rem;
+  margin: -0.25rem;
+}
+
+.filter-values .form-check,
+.filter-group > .form-check {
+  padding-block: 0.1875rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.filter-prices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 0.5rem;
+  align-items: end;
+}
+
+.filter-prices .btn {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 992px) {
+  .explore {
+    grid-template-columns: 15.5rem minmax(0, 1fr) 14rem;
+    grid-template-areas: 'search search sort' 'panel results results';
+    column-gap: 2rem;
+    row-gap: 1.75rem;
+  }
+
+  .explore-toggle {
+    display: none;
+  }
+
+  .explore-panel:not(.is-open) {
+    display: block;
+  }
+
+  .explore-search {
+    margin-right: -1.25rem;
+  }
+
+  .explore-sort {
+    margin-top: -1.75rem;
+  }
+
+  .explore-sort .form-select {
+    height: 3.5rem;
+    border-radius: var(--rimba-radius);
+  }
+
+  .explore-results {
+    margin-top: 0;
   }
 }
 
-.App-header {
-  background-color: #282c34;
-  min-height: 100vh;
+/* ---------- Kartu NFT ---------- */
+
+.nft-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (min-width: 576px) {
+  .nft-grid {
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+.nft-card {
+  container-type: inline-size;
+  height: 100%;
+  overflow: hidden;
+}
+
+.nft-card .media-frame {
+  border-radius: 0;
+}
+
+.nft-card .card-body {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-size: calc(10px + 2vmin);
-  color: white;
+  padding: 0.875rem;
 }
 
-.App-link {
-  color: #61dafb;
+.nft-card .card-title {
+  font-size: 1.0625rem;
+  line-height: 1.25;
+  margin: 0 0 0.25rem;
+  text-wrap: wrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
-@keyframes App-logo-spin {
-  from {
-    transform: rotate(0deg);
+.nft-card .card-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Seluruh kartu bisa diklik lewat tautan nama; tombol aksi tetap di atasnya */
+.nft-card .card-title a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.nft-card-actions {
+  position: relative;
+  z-index: 2;
+  margin-top: 0.75rem;
+}
+
+.nft-card-actions .d-flex {
+  flex-wrap: wrap;
+}
+
+.nft-card:has(.card-title a:focus-visible) {
+  outline: 3px solid var(--rimba-focus);
+  outline-offset: 2px;
+}
+
+.nft-card .card-title a:focus-visible {
+  outline: none;
+}
+
+.nft-meta {
+  margin: 0 0 0.75rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nft-meta > span + span::before {
+  content: '·';
+  margin-inline: 0.375rem;
+}
+
+.nft-meta .not-minted {
+  color: var(--bs-warning-text-emphasis);
+  font-weight: 600;
+}
+
+.nft-price {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--bs-border-color);
+  min-height: 2.5rem;
+}
+
+.nft-price .price {
+  font-size: 1.125rem;
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.nft-price .unlisted {
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+}
+
+.nft-price .view {
+  flex: none;
+  color: var(--bs-link-color);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+@container (max-width: 13rem) {
+  .nft-price .view {
+    display: none;
   }
-  to {
-    transform: rotate(360deg);
+}
+
+@media (hover: hover) {
+  .nft-card:hover {
+    border-color: var(--rimba-primary);
+  }
+
+  .nft-card:hover .view {
+    text-decoration: underline;
+  }
+
+  .nft-card .media-frame > * {
+    transition: transform 0.35s ease-out;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .nft-card:hover .media-frame > img {
+    transform: scale(1.04);
+  }
+}
+
+.media-note {
+  position: absolute;
+  left: 0.5rem;
+  bottom: 0.5rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.375rem;
+  background: var(--rimba-surface);
+  color: var(--bs-body-color);
+  font-size: 0.8125rem;
+}
+
+/* ---------- Login dan register ---------- */
+
+.auth {
+  display: grid;
+  margin-top: 2rem;
+  max-width: 27rem;
+}
+
+.auth-art {
+  display: none;
+}
+
+.auth h2 {
+  margin-bottom: 1.25rem;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.5rem 0;
+  color: var(--bs-secondary-color);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--bs-border-color);
+}
+
+@media (min-width: 992px) {
+  .auth {
+    max-width: 66rem;
+    grid-template-columns: 1fr 25rem;
+    gap: 4.5rem;
+    align-items: stretch;
+  }
+
+  .auth-art {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    min-height: 36rem;
+    border-radius: var(--rimba-radius);
+    background: var(--rimba-canopy);
+    color: #8cc7a3;
+  }
+
+  .auth-art svg {
+    overflow: visible;
+    position: absolute;
+    width: 135%;
+    left: -45%;
+    top: 50%;
+    transform: translateY(-50%);
   }
 }

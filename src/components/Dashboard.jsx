@@ -26,24 +26,24 @@ const Dashboard = () => {
 
   return (
     <Container className="mt-4">
-      <h2>Welcome, {user?.username || 'user'}! 👋</h2>
+      <h2>Welcome, {user?.username || 'user'}</h2>
       <p className="text-muted">
         Role: <strong>{user?.role}</strong>
       </p>
 
       {error && <Alert variant="warning">{error}</Alert>}
 
-      <Row className="mt-3">
+      <Row className="mt-1 g-3">
         <Col md={6} lg={4}>
-          <Card className="mb-3">
+          <Card className="h-100">
             <Card.Body>
-              <Card.Title>💰 Wallet</Card.Title>
+              <Card.Title>Wallet</Card.Title>
               {balance ? (
                 <>
                   <Card.Text className="text-truncate mb-1" title={balance.address}>
-                    <small className="text-muted">{balance.address}</small>
+                    <small className="text-muted address">{balance.address}</small>
                   </Card.Text>
-                  <Card.Text className="fs-4 mb-0">
+                  <Card.Text className="price fs-3 mb-0">
                     {Number(balance.balance).toFixed(4)} ETH
                   </Card.Text>
                 </>
@@ -65,9 +65,9 @@ const Dashboard = () => {
         )}
 
         <Col md={6} lg={4}>
-          <Card className="mb-3">
+          <Card className="h-100">
             <Card.Body>
-              <Card.Title>🖼️ NFT Collection</Card.Title>
+              <Card.Title>NFT collection</Card.Title>
               <Card.Text>Browse all uploaded Rimba NFTs and their mint status.</Card.Text>
               <Button as={Link} to="/nfts" variant="primary">
                 Open Gallery
@@ -78,11 +78,11 @@ const Dashboard = () => {
 
         {canSell() && (
           <Col md={6} lg={4}>
-            <Card className="mb-3">
+            <Card className="h-100">
               <Card.Body>
-                <Card.Title>⚙️ Admin</Card.Title>
+                <Card.Title>Upload</Card.Title>
                 <Card.Text>Add a new NFT asset and mint it on-chain.</Card.Text>
-                <Button as={Link} to="/nfts/new" variant="success">
+                <Button as={Link} to="/nfts/new" variant="primary">
                   Upload NFT
                 </Button>
               </Card.Body>

@@ -2,6 +2,7 @@ import React from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Container, Tab, Tabs } from 'react-bootstrap';
 import ActivityList from './ActivityList';
+import IdentityHeader from './IdentityHeader';
 import NFTGrid from './NFTGrid';
 import OrderList from './OrderList';
 
@@ -14,38 +15,39 @@ const Profile = () => {
   const tab = TABS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'nfts';
 
   return (
-    <Container className="mt-4">
-      <h2>Profile</h2>
-      <p className="text-muted text-break">{address}</p>
-      {ADDRESS.test(address) ? (
-        // Hanya tab aktif yang dimuat. Ganti tab membuang `page`, yang hanya berlaku untuk satu tab.
-        <Tabs
-          key={address}
-          id="profile-tabs"
-          className="mb-3"
-          activeKey={tab}
-          onSelect={(key) => setSearchParams({ tab: key })}
-          transition={false}
-          mountOnEnter
-          unmountOnExit
-        >
-          <Tab eventKey="nfts" title="NFTs">
-            <NFTGrid params={{ owner: address }} />
-          </Tab>
-          <Tab eventKey="listings" title="Listings">
-            <OrderList kind="listing" offerer={address} />
-          </Tab>
-          <Tab eventKey="offers" title="Offers">
-            <OrderList kind="offer" offerer={address} />
-          </Tab>
-          <Tab eventKey="activity" title="Activity">
-            <ActivityList address={address} />
-          </Tab>
-        </Tabs>
-      ) : (
-        <Alert variant="danger">Invalid address</Alert>
-      )}
-    </Container>
+    <>
+      <IdentityHeader address={address} title="Profile" />
+      <Container className="mt-3">
+        {ADDRESS.test(address) ? (
+          // Hanya tab aktif yang dimuat. Ganti tab membuang `page`, yang hanya berlaku untuk satu tab.
+          <Tabs
+            key={address}
+            id="profile-tabs"
+            className="mb-4"
+            activeKey={tab}
+            onSelect={(key) => setSearchParams({ tab: key })}
+            transition={false}
+            mountOnEnter
+            unmountOnExit
+          >
+            <Tab eventKey="nfts" title="NFTs">
+              <NFTGrid params={{ owner: address }} />
+            </Tab>
+            <Tab eventKey="listings" title="Listings">
+              <OrderList kind="listing" offerer={address} />
+            </Tab>
+            <Tab eventKey="offers" title="Offers">
+              <OrderList kind="offer" offerer={address} />
+            </Tab>
+            <Tab eventKey="activity" title="Activity">
+              <ActivityList address={address} />
+            </Tab>
+          </Tabs>
+        ) : (
+          <Alert variant="danger">Invalid address</Alert>
+        )}
+      </Container>
+    </>
   );
 };
 

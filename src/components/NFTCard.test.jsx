@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import NFTCard from './NFTCard';
 
@@ -44,4 +44,17 @@ test('NFT tanpa gambar dan atribut tetap tampil', () => {
   renderCard({ image: undefined, attributes: undefined, minted: false });
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
   expect(screen.getByText('Not minted')).toBeInTheDocument();
+});
+
+test('gambar yang gagal dimuat diganti pengganti, dan gambar baru dicoba lagi', () => {
+  const { rerender } = renderCard({});
+  fireEvent.error(screen.getByRole('img', { name: 'Meranti' }));
+  expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  expect(screen.getByText('Image unavailable')).toBeInTheDocument();
+  rerender(
+    <MemoryRouter>
+      <NFTCard nft={{ ...nft, image: 'http://localhost/baru.png' }} />
+    </MemoryRouter>
+  );
+  expect(screen.getByRole('img', { name: 'Meranti' })).toHaveAttribute('src', 'http://localhost/baru.png');
 });

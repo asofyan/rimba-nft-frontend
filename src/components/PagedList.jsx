@@ -7,8 +7,9 @@ import api, { getErrorMessage } from '../api';
  * Daftar dari endpoint berhalaman. Nomor halaman disimpan di URL (`page`) supaya tombol Back
  * dan tautan tetap benar, jadi hanya boleh ada satu PagedList di layar.
  * `children(items, setItems)` menggambar halaman yang tidak kosong; `setItems` menerima fungsi.
+ * `loading` mengganti spinner, misalnya dengan kerangka seukuran isinya.
  */
-const PagedList = ({ url, params, limit, errorText, empty, children }) => {
+const PagedList = ({ url, params, limit, errorText, empty, loading, children }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const pageParam = Number(searchParams.get('page'));
   const page = Number.isSafeInteger(pageParam) && pageParam > 0 ? pageParam : 1;
@@ -49,11 +50,13 @@ const PagedList = ({ url, params, limit, errorText, empty, children }) => {
 
   if (!data) {
     return (
-      <div className="text-center">
-        <Spinner animation="border" role="status">
-          <span className="visually-hidden">Loading…</span>
-        </Spinner>
-      </div>
+      loading ?? (
+        <div className="text-center">
+          <Spinner animation="border" role="status">
+            <span className="visually-hidden">Loading…</span>
+          </Spinner>
+        </div>
+      )
     );
   }
 

@@ -1,24 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Alert, Container, Spinner } from 'react-bootstrap';
+import { Alert, Container } from 'react-bootstrap';
 import api, { getErrorMessage } from '../api';
 import { formatWei } from '../format';
-import NFTGrid from './NFTGrid';
+import IdentityHeader from './IdentityHeader';
+import NFTGrid, { GridSkeleton } from './NFTGrid';
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+const MINTED = { minted: 'true' }; // yang belum di-mint belum masuk koleksi mana pun
 
+// Tanpa `stats`, nilainya berupa kerangka supaya kepala halaman tidak berubah tinggi
 const CollectionStats = ({ stats }) => (
-  <dl className="d-flex flex-wrap gap-4">
+  <dl className="stat-list" aria-hidden={!stats}>
     {[
-      ['Items', stats.items],
-      ['Owners', stats.owners],
-      ['Floor price', stats.floorWei === null ? '-' : `${formatWei(stats.floorWei)} ETH`],
-      ['Volume', `${formatWei(stats.volumeWei)} ETH`],
-      ['Sales', stats.sales],
+      ['Items', stats?.items],
+      ['Owners', stats?.owners],
+      ['Floor price', stats && (stats.floorWei === null ? '-' : `${formatWei(stats.floorWei)} ETH`)],
+      ['Volume', stats && `${formatWei(stats.volumeWei)} ETH`],
+      ['Sales', stats?.sales],
     ].map(([label, value]) => (
       <div key={label}>
-        <dt className="text-muted fw-normal">{label}</dt>
-        <dd className="fs-5 mb-0 text-break">{value}</dd>
+        <dt>{label}</dt>
+        <dd>{stats ? value : <span className="skeleton" style={{ width: '4rem', height: '1.3em' }} />}</dd>
       </div>
     ))}
   </dl>
@@ -47,26 +50,15 @@ const Collection = () => {
   const problem = valid ? error : 'Invalid address';
 
   return (
-    <Container className="mt-4">
-      <h2>{(!problem && stats?.name) || 'Collection'}</h2>
-      <p className="text-muted text-break">{address}</p>
-      {problem && <Alert variant="danger">{problem}</Alert>}
-      {!problem && !stats && (
-        <div className="text-center">
-          <Spinner animation="border" role="status">
-            <span className="visually-hidden">Loading…</span>
-          </Spinner>
-        </div>
-      )}
-      {!problem && stats && (
-        <>
-          <CollectionStats stats={stats} />
-          {/* GET /api/nfts belum bisa menyaring per kontrak, jadi yang belum di-mint ikut tampil */}
-          <p className="text-muted">Includes uploads that are not minted yet.</p>
-          <NFTGrid params={{}} />
-        </>
-      )}
-    </Container>
+    <>
+      <IdentityHeader address={address} title={(!problem && stats?.name) || 'Collection'}>
+        {!problem && <CollectionStats stats={stats} />}
+      </IdentityHeader>
+      <Container className="mt-4">
+        {problem && <Alert variant="danger">{problem}</Alert>}
+        {!problem && (stats ? <NFTGrid params={MINTED} /> : <GridSkeleton />)}
+      </Container>
+    </>
   );
 };
 

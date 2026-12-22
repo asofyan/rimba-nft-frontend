@@ -53,6 +53,14 @@ test('meminta order sesuai jenis dan wallet, lalu menampilkan token, harga, dan 
   expect(screen.getByText(new Date(order.endTime).toLocaleString())).toBeInTheDocument();
 });
 
+test('nama NFT dipakai bila ada; nama kosong kembali ke nomor token', async () => {
+  mockOrders({ ...order, nftName: 'Meranti Merah' }, { ...order, orderHash: '0x02', tokenId: '8', nftName: null });
+  renderList();
+  expect(await screen.findByRole('link', { name: 'Meranti Merah' })).toHaveAttribute('href', '/nfts/n1');
+  expect(screen.getByRole('link', { name: 'Token #8' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Cancel Meranti Merah' })).toBeInTheDocument();
+});
+
 test.each([
   ['active', null, 'Active', true],
   ['inactive', 'NOT_APPROVED', 'Inactive', true],

@@ -35,7 +35,9 @@ export const readFilters = (searchParams) => {
 };
 
 // Semua filter disimpan di URL; state lokal hanya untuk teks yang belum diterapkan.
-const Filters = () => {
+// Kotak cari dan panel menjadi sel terpisah di grid .explore. `children` (urutan) berada di antaranya,
+// supaya urutan Tab sama dengan tampilan. Di layar kecil panel dibuka lewat tombol Filters.
+const Filters = ({ children }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const q = searchParams.get('q') ?? '';
   const minPrice = searchParams.get('minPrice') ?? '';
@@ -47,7 +49,10 @@ const Filters = () => {
   const [max, setMax] = useState(maxPrice);
   const [traits, setTraits] = useState([]);
   const [traitsFailed, setTraitsFailed] = useState(false);
+  const [open, setOpen] = useState(false);
   const { error: priceError } = parsePrices(min, max);
+  const showPanel = open || Boolean(priceError); // pesan harga tidak boleh tersembunyi
+  const appliedCount = selected.length + ['listed', 'minPrice', 'maxPrice'].filter((key) => searchParams.get(key)).length;
 
   // Ganti filter selalu kembali ke halaman 1. Nilai: string atau array; kosong berarti dihapus.
   const update = (changes) => {
@@ -120,82 +125,110 @@ const Filters = () => {
   };
 
   return (
-    <section aria-label="Filters" className="mb-4">
-      <div className="d-flex flex-wrap gap-3 align-items-end mb-2">
-        <Form
-          role="search"
-          className="flex-grow-1"
-          onSubmit={(e) => {
-            e.preventDefault();
-            applySearch(text);
-          }}
-        >
-          <Form.Group controlId="filter-q">
-            <Form.Label>Search</Form.Label>
-            <Form.Control type="search" maxLength={100} value={text} onChange={handleSearch} />
-          </Form.Group>
-        </Form>
-        <Form onSubmit={handlePrices} className="d-flex gap-2 align-items-end">
-          {[
-            ['filter-min', 'Min price (ETH)', min, setMin],
-            ['filter-max', 'Max price (ETH)', max, setMax],
-          ].map(([id, label, value, setValue]) => (
-            <Form.Group controlId={id} key={id}>
-              <Form.Label>{label}</Form.Label>
-              <Form.Control
-                inputMode="decimal"
-                autoComplete="off"
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                isInvalid={Boolean(priceError)}
-                aria-describedby={priceError && 'filter-price-error'}
-              />
-            </Form.Group>
-          ))}
-          <Button type="submit" variant="outline-primary">
-            Apply
-          </Button>
-        </Form>
-      </div>
-      {priceError && (
-        <Alert variant="danger" id="filter-price-error" className="py-2">
-          {priceError}
-        </Alert>
-      )}
+    <>
+      <Form
+        role="search"
+        className="explore-search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          applySearch(text);
+        }}
+      >
+        <Form.Group controlId="filter-q">
+          <Form.Label visuallyHidden>Search</Form.Label>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="8.5" cy="8.5" r="6" />
+            <path d="m13 13 5 5" />
+          </svg>
+          <Form.Control
+            type="search"
+            maxLength={100}
+            placeholder="Search NFTs"
+            value={text}
+            onChange={handleSearch}
+          />
+        </Form.Group>
+      </Form>
 
-      <Form.Check
-        id="filter-listed"
-        label="For sale only"
-        checked={searchParams.get('listed') === 'true'}
-        onChange={(e) => update({ listed: e.target.checked ? 'true' : '' })}
-      />
-
-      {traitsFailed && <p className="text-muted mb-0">Traits could not be loaded.</p>}
-      {traits.map(({ trait_type: type, values }) => (
-        <fieldset key={type} className="mt-2">
-          <legend className="fs-6 mb-1">{type}</legend>
-          {values.map(({ value, count }, i) => {
-            const trait = `${type}:${value}`;
-            const checked = selected.includes(trait);
-            return (
-              <Form.Check
-                inline
-                key={i}
-                id={`filter-trait-${trait}-${i}`}
-                label={`${value} (${count})`}
-                checked={checked}
-                disabled={!checked && selected.length >= MAX_TRAITS}
-                onChange={() => update({ trait: checked ? selected.filter((t) => t !== trait) : [...selected, trait] })}
-              />
-            );
-          })}
-        </fieldset>
-      ))}
-
-      <Button variant="link" className="px-0" onClick={handleClear}>
-        Clear filters
+      <Button
+        variant="outline-secondary"
+        className="explore-toggle"
+        aria-expanded={showPanel}
+        aria-controls="filter-panel"
+        onClick={() => setOpen(!showPanel)}
+      >
+        Filters{appliedCount > 0 && ` (${appliedCount})`}
       </Button>
-    </section>
+      {children && <div className="explore-sort">{children}</div>}
+
+      <section id="filter-panel" aria-label="Filters" className={`explore-panel${showPanel ? ' is-open' : ''}`}>
+        <div className="filter-group">
+          <Form.Check
+            type="switch"
+            id="filter-listed"
+            label="For sale only"
+            checked={searchParams.get('listed') === 'true'}
+            onChange={(e) => update({ listed: e.target.checked ? 'true' : '' })}
+          />
+        </div>
+
+        <Form onSubmit={handlePrices} className="filter-group">
+          <div className="filter-prices">
+            {[
+              ['filter-min', 'Min price (ETH)', min, setMin],
+              ['filter-max', 'Max price (ETH)', max, setMax],
+            ].map(([id, label, value, setValue]) => (
+              <Form.Group controlId={id} key={id}>
+                <Form.Label>{label}</Form.Label>
+                <Form.Control
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                  isInvalid={Boolean(priceError)}
+                  aria-describedby={priceError && 'filter-price-error'}
+                />
+              </Form.Group>
+            ))}
+            <Button type="submit" variant="outline-primary">
+              Apply
+            </Button>
+          </div>
+          {priceError && (
+            <Alert variant="danger" id="filter-price-error" className="py-2 mt-2 mb-0">
+              {priceError}
+            </Alert>
+          )}
+        </Form>
+
+        {traitsFailed && <p className="text-muted">Traits could not be loaded.</p>}
+        {traits.map(({ trait_type: type, values }) => (
+          <fieldset key={type} className="filter-group">
+            <legend>{type}</legend>
+            <div className="filter-values">
+              {values.map(({ value, count }, i) => {
+                const trait = `${type}:${value}`;
+                const checked = selected.includes(trait);
+                return (
+                  <Form.Check
+                    key={i}
+                    id={`filter-trait-${trait}-${i}`}
+                    label={`${value} (${count})`}
+                    checked={checked}
+                    disabled={!checked && selected.length >= MAX_TRAITS}
+                    onChange={() => update({ trait: checked ? selected.filter((t) => t !== trait) : [...selected, trait] })}
+                  />
+                );
+              })}
+            </div>
+          </fieldset>
+        ))}
+
+        <Button variant="link" className="px-0" onClick={handleClear}>
+          Clear filters
+        </Button>
+      </section>
+    </>
   );
 };
 

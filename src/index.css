@@ -1,13 +1,438 @@
-body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+/* Tema Rimba: token warna, penyesuaian Bootstrap, dan kelas utilitas.
+   Terang atau gelap dipilih lewat data-bs-theme, yang diatur skrip di index.html.
+   Tata letak halaman ada di App.css. */
+
+@font-face {
+  /* SIL Open Font License, lihat fonts/familjen-grotesk-LICENSE.txt */
+  font-family: 'Familjen Grotesk';
+  src: url('./fonts/familjen-grotesk-latin-wght-normal.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
 }
 
-code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+/* ---------- Token ---------- */
+
+:root,
+[data-bs-theme='light'] {
+  --rimba-surface: #ffffff;
+  --rimba-surface-2: #e5ece3;
+  --rimba-control-border: #758a7d;
+  --rimba-primary: #0e5f41;
+  --rimba-primary-hover: #0a4731;
+  --rimba-on-primary: #ffffff;
+  --rimba-check: #0e5f41;
+  --rimba-danger: #b0281d;
+  --rimba-on-danger: #ffffff;
+  --rimba-focus: #0e5f41;
+  --rimba-canopy: #0b2c20;
+
+  --bs-body-color: #12241b;
+  --bs-body-color-rgb: 18, 36, 27;
+  --bs-body-bg: #f3f6f1;
+  --bs-body-bg-rgb: 243, 246, 241;
+  --bs-secondary-color: #4e6055;
+  --bs-secondary-bg: var(--rimba-surface-2);
+  --bs-tertiary-bg: #eaf0e8;
+  --bs-border-color: #cdd8cd;
+  --bs-border-color-translucent: #cdd8cd;
+  --bs-primary-rgb: 14, 95, 65;
+  --bs-success-rgb: 14, 95, 65;
+  --bs-link-color: #0e5f41;
+  --bs-link-color-rgb: 14, 95, 65;
+  --bs-link-hover-color: #0a4731;
+  --bs-link-hover-color-rgb: 10, 71, 49;
+  --bs-success-bg-subtle: #d3ead9;
+  --bs-success-text-emphasis: #0a4731;
+  --bs-success-border-subtle: #a5cfb3;
+}
+
+[data-bs-theme='dark'] {
+  --rimba-surface: #13211a;
+  --rimba-surface-2: #1e3027;
+  --rimba-control-border: #6d8679;
+  --rimba-primary: #83d3a3;
+  --rimba-primary-hover: #a2e2bb;
+  --rimba-on-primary: #06251a;
+  --rimba-check: #2f8a5f;
+  --rimba-danger: #ff9a8f;
+  --rimba-on-danger: #3a0a05;
+  --rimba-focus: #f5b03a;
+  --rimba-canopy: #0f2d21;
+
+  --bs-body-color: #e6efe8;
+  --bs-body-color-rgb: 230, 239, 232;
+  --bs-body-bg: #0a1410;
+  --bs-body-bg-rgb: 10, 20, 16;
+  --bs-secondary-color: #a3b8ab;
+  --bs-secondary-bg: var(--rimba-surface-2);
+  --bs-tertiary-bg: #17271f;
+  --bs-border-color: #2b3f35;
+  --bs-border-color-translucent: #2b3f35;
+  --bs-primary-rgb: 131, 211, 163;
+  --bs-success-rgb: 131, 211, 163;
+  --bs-link-color: #83d3a3;
+  --bs-link-color-rgb: 131, 211, 163;
+  --bs-link-hover-color: #a2e2bb;
+  --bs-link-hover-color-rgb: 162, 226, 187;
+  --bs-success-bg-subtle: #173d2a;
+  --bs-success-text-emphasis: #a2e2bb;
+  --bs-success-border-subtle: #2b6345;
+}
+
+:root {
+  --rimba-accent: #f5b03a; /* jingga paruh enggang; selalu dengan teks gelap */
+  --rimba-on-accent: #2b1a02;
+  --rimba-display: 'Familjen Grotesk', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --rimba-radius: 0.75rem;
+  --bs-border-radius: 0.5rem;
+  --bs-border-radius-sm: 0.375rem;
+  --bs-border-radius-lg: 0.75rem;
+  --bs-body-font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --bs-font-monospace: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* ---------- Dasar ---------- */
+
+body {
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .h1, .h2, .h3, .h4, .card-title {
+  font-family: var(--rimba-display);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+h1, h2 {
+  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+  line-height: 1.1;
+  margin-bottom: 1rem;
+}
+
+:focus-visible,
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible,
+.nav-link:focus-visible,
+.page-link:focus-visible,
+.navbar-toggler:focus-visible {
+  outline: 3px solid var(--rimba-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.container {
+  max-width: 1400px;
+  --bs-gutter-x: 2rem;
+}
+
+/* ---------- Bootstrap ---------- */
+
+.btn {
+  --bs-btn-font-weight: 600;
+  --bs-btn-border-radius: 0.5rem;
+}
+
+.btn-primary,
+.btn-success {
+  --bs-btn-color: var(--rimba-on-primary);
+  --bs-btn-bg: var(--rimba-primary);
+  --bs-btn-border-color: var(--rimba-primary);
+  --bs-btn-hover-color: var(--rimba-on-primary);
+  --bs-btn-hover-bg: var(--rimba-primary-hover);
+  --bs-btn-hover-border-color: var(--rimba-primary-hover);
+  --bs-btn-active-color: var(--rimba-on-primary);
+  --bs-btn-active-bg: var(--rimba-primary-hover);
+  --bs-btn-active-border-color: var(--rimba-primary-hover);
+  --bs-btn-disabled-color: var(--rimba-on-primary);
+  --bs-btn-disabled-bg: var(--rimba-primary);
+  --bs-btn-disabled-border-color: var(--rimba-primary);
+}
+
+.btn-danger {
+  --bs-btn-color: var(--rimba-on-danger);
+  --bs-btn-bg: var(--rimba-danger);
+  --bs-btn-border-color: var(--rimba-danger);
+  --bs-btn-disabled-color: var(--rimba-on-danger);
+  --bs-btn-disabled-bg: var(--rimba-danger);
+}
+
+.btn-outline-primary,
+.btn-outline-success,
+.btn-outline-secondary,
+.btn-outline-danger {
+  --rimba-tone: var(--rimba-primary);
+  --rimba-on-tone: var(--rimba-on-primary);
+  --bs-btn-color: var(--rimba-tone);
+  --bs-btn-border-color: var(--rimba-tone);
+  --bs-btn-hover-color: var(--rimba-on-tone);
+  --bs-btn-hover-bg: var(--rimba-tone);
+  --bs-btn-hover-border-color: var(--rimba-tone);
+  --bs-btn-active-color: var(--rimba-on-tone);
+  --bs-btn-active-bg: var(--rimba-tone);
+  --bs-btn-active-border-color: var(--rimba-tone);
+  --bs-btn-disabled-color: var(--rimba-tone);
+  --bs-btn-disabled-border-color: var(--rimba-tone);
+}
+
+.btn-outline-secondary {
+  --rimba-tone: var(--bs-body-color);
+  --rimba-on-tone: var(--bs-body-bg);
+  --bs-btn-border-color: var(--rimba-control-border);
+}
+
+.btn-outline-danger {
+  --rimba-tone: var(--rimba-danger);
+  --rimba-on-tone: var(--rimba-on-danger);
+}
+
+.form-control,
+.form-select {
+  background-color: var(--rimba-surface);
+  border-color: var(--rimba-control-border);
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: var(--rimba-surface);
+  border-color: var(--rimba-focus);
+}
+
+.form-label {
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.form-check-input {
+  background-color: var(--rimba-surface);
+  border-color: var(--rimba-control-border);
+}
+
+.form-check-input:checked {
+  background-color: var(--rimba-check);
+  border-color: var(--rimba-check);
+}
+
+.form-check-input:focus {
+  border-color: var(--rimba-focus);
+}
+
+.card {
+  --bs-card-bg: var(--rimba-surface);
+  --bs-card-border-color: var(--bs-border-color);
+  --bs-card-border-radius: var(--rimba-radius);
+  --bs-card-inner-border-radius: calc(var(--rimba-radius) - 1px);
+}
+
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--bs-body-color);
+  --bs-table-border-color: var(--bs-border-color);
+}
+
+.table > thead th {
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.badge {
+  --bs-badge-font-weight: 600;
+  --bs-badge-border-radius: 0.375rem;
+}
+
+.badge.bg-primary,
+.badge.bg-success {
+  background-color: var(--bs-success-bg-subtle) !important;
+  color: var(--bs-success-text-emphasis) !important;
+}
+
+.badge.bg-secondary,
+.badge.bg-light {
+  background-color: var(--rimba-surface-2) !important;
+  color: var(--bs-body-color) !important;
+}
+
+.badge.bg-warning {
+  background-color: var(--bs-warning-bg-subtle) !important;
+  color: var(--bs-warning-text-emphasis) !important;
+}
+
+.badge.bg-danger {
+  background-color: var(--bs-danger-bg-subtle) !important;
+  color: var(--bs-danger-text-emphasis) !important;
+}
+
+.alert-info {
+  --bs-alert-color: var(--bs-body-color);
+  --bs-alert-bg: var(--bs-tertiary-bg);
+  --bs-alert-border-color: var(--bs-border-color);
+}
+
+.pagination {
+  --bs-pagination-color: var(--bs-link-color);
+  --bs-pagination-bg: var(--rimba-surface);
+  --bs-pagination-border-color: var(--bs-border-color);
+  --bs-pagination-hover-bg: var(--rimba-surface-2);
+  --bs-pagination-active-color: var(--rimba-on-primary);
+  --bs-pagination-active-bg: var(--rimba-primary);
+  --bs-pagination-active-border-color: var(--rimba-primary);
+  --bs-pagination-disabled-bg: var(--rimba-surface);
+}
+
+.nav-tabs {
+  --bs-nav-tabs-border-width: 0;
+  --bs-nav-link-color: var(--bs-secondary-color);
+  --bs-nav-link-hover-color: var(--bs-body-color);
+  --bs-nav-tabs-link-active-color: var(--bs-body-color);
+  --bs-nav-tabs-link-active-bg: transparent;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+.nav-tabs .nav-link {
+  border-bottom: 3px solid transparent;
+  font-weight: 600;
+  padding-inline: 0.875rem;
+}
+
+.nav-tabs .nav-link.active {
+  border-bottom-color: var(--rimba-primary);
+}
+
+/* ---------- Utilitas ---------- */
+
+/* Kotak isi: panel jual beli, form, ringkasan */
+.panel {
+  background: var(--rimba-surface);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--rimba-radius);
+  padding: 1.25rem;
+}
+
+/* Bingkai gambar persegi; isinya <img> atau <NFTImage> */
+.media-frame {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--rimba-radius);
+  background: var(--rimba-surface-2);
+}
+
+.media-frame > img,
+.media-frame > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Harga; .price-lg untuk halaman item */
+.price {
+  font-family: var(--rimba-display);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.price-lg {
+  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+  line-height: 1.1;
+}
+
+/* Alamat wallet, kontrak, atau hash */
+.address {
+  font-family: var(--bs-font-monospace);
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+
+/* <dl> angka ringkas: tiap <div> berisi <dt> dan <dd> */
+.stat-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2.5rem;
+  margin: 0;
+}
+
+.stat-list dt {
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.stat-list dd {
+  margin: 0;
+  font-family: var(--rimba-display);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* Kotak abu-abu saat memuat; beri ukuran sendiri */
+.skeleton {
+  display: block;
+  border-radius: 0.375rem;
+  background: var(--rimba-surface-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: skeleton-pulse 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* Tabel menjadi baris bertumpuk di ponsel; tiap <td> butuh data-label */
+@media (max-width: 575.98px) {
+  .table-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table-stack,
+  .table-stack tbody,
+  .table-stack tr {
+    display: block;
+  }
+
+  .table-stack tr {
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--bs-border-color);
+  }
+
+  .table-stack td {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    border: 0;
+    padding: 0.25rem 0;
+    overflow-wrap: anywhere;
+  }
+
+  .table-stack td::before {
+    content: attr(data-label);
+    color: var(--bs-secondary-color);
+    font: 400 0.875rem / 1.5 var(--bs-body-font-family);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

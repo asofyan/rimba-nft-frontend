@@ -4,6 +4,7 @@ import { Container, Button, Form } from 'react-bootstrap';
 import { canSell, getUser } from '../auth';
 import Filters, { readFilters } from './Filters';
 import NFTGrid from './NFTGrid';
+import Rings from './Rings';
 
 // Galeri publik. Dengan prop `mine`, hanya NFT yang di-upload user yang login.
 // Halaman, urutan, dan filter disimpan di URL supaya tombol Back dan tautan tetap benar.
@@ -25,10 +26,23 @@ const Gallery = ({ mine = false }) => {
   else if (canSell()) empty = 'No NFTs here. Upload your first asset to get started!';
 
   return (
-    <Container className="mt-4">
-      <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
-        <h2>{mine ? 'My NFTs' : 'NFT Gallery'}</h2>
-        <div className="d-flex gap-2">
+    <>
+      <header className="page-header gallery-header" data-bs-theme="dark">
+        <Rings seed="rimba" reach={48} className="header-rings" />
+        <Container>
+          <div className="header-row">
+            <h1>{mine ? 'My NFTs' : 'NFT Gallery'}</h1>
+            {canSell() && (
+              <Button as={Link} to="/nfts/new" variant="accent">
+                Upload NFT
+              </Button>
+            )}
+          </div>
+        </Container>
+      </header>
+
+      <Container className="explore">
+        <Filters>
           <Form.Select aria-label="Sort" value={sort} onChange={handleSort}>
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
@@ -36,19 +50,14 @@ const Gallery = ({ mine = false }) => {
             <option value="price_asc">For sale: lowest price</option>
             <option value="price_desc">For sale: highest price</option>
           </Form.Select>
-          {canSell() && (
-            <Button as={Link} to="/nfts/new" variant="success" className="text-nowrap">
-              + Upload NFT
-            </Button>
+        </Filters>
+        <div className="explore-results">
+          {filters && (
+            <NFTGrid params={{ ...filters, sort, uploadedBy: mine ? getUser()?.id : undefined }} actions empty={empty} />
           )}
         </div>
-      </div>
-
-      <Filters />
-      {filters && (
-        <NFTGrid params={{ ...filters, sort, uploadedBy: mine ? getUser()?.id : undefined }} actions empty={empty} />
-      )}
-    </Container>
+      </Container>
+    </>
   );
 };
 

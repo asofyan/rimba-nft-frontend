@@ -50,6 +50,8 @@ test('menampilkan statistik dan NFT; floor kosong menjadi tanda hubung', async (
   expect(stat('Volume')).toHaveTextContent(/^0 ETH$/);
   expect(await screen.findByRole('link', { name: 'Meranti' })).toBeInTheDocument();
   expect(api.get).toHaveBeenCalledWith(`/api/collections/${address}`);
+  expect(api.get.mock.lastCall).toMatchObject(['/api/nfts', { params: { minted: 'true', page: 1 } }]);
+  expect(screen.queryByText(/not minted yet/)).not.toBeInTheDocument();
 });
 
 test('floor dan volume besar tampil tepat', async () => {
