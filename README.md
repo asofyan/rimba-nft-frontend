@@ -75,16 +75,18 @@ and make sure that API allows this origin.
 
 | Route | Access | Screen |
 |---|---|---|
-| `/login` | public | login form (default route) |
+| `/login` | public | login form |
 | `/register` | public | sign-up: username, password, ETH address |
 | `/logout` | public | clears token, redirects to `/login` |
 | `/dashboard` | any logged-in user | username, role, ETH wallet balance, shortcuts |
-| `/nfts` | any logged-in user | gallery of all NFTs + mint status; SuperAdmin/Subscriber see **Mint** |
+| `/nfts` | public | gallery of all NFTs + mint status, paginated and sortable; the uploader and SuperAdmin see **Mint** and **Edit** |
+| `/nfts/:id` | public | item page: attributes, token data, metadata link |
+| `/nfts/mine` | SuperAdmin, Subscriber | gallery limited to your own uploads |
 | `/nfts/new` | SuperAdmin, Subscriber | upload asset: name, description, image, attributes, bid price |
 | `/nfts/:id/edit` | SuperAdmin, Subscriber | edit metadata of an existing asset |
 | `/users` | SuperAdmin | user status: role, active flag, ETH balance, NFT count, last login + deactivate/reactivate |
 
-`/` renders the login page. Unknown paths have no route and show only the navbar.
+`/` redirects to `/nfts`. Unknown paths have no route and show only the navbar.
 
 ## First-run walkthrough
 
@@ -130,12 +132,12 @@ npm test
 npm run build
 ```
 
-Three tests, no backend needed:
+16 tests, no backend needed (`src/api.js` is mocked):
 
-- `src/App.test.jsx` renders the app and asserts the login heading is shown by
-  default.
-- `src/components/Gallery.test.jsx` mocks `src/api.js` and checks that a
-  Subscriber can mint and sees the tx hash, and that a Client gets no **Mint** button.
+- `src/App.test.jsx` — public gallery and item page, login required for `/nfts/mine`.
+- `src/components/Gallery.test.jsx` — minting, who sees **Mint** and **Edit**, paging, sorting.
+- `src/components/NFTDetail.test.jsx` — token data, mint failure and success, missing NFT.
+- `src/components/NFTForm.test.jsx` — loading one NFT, locked metadata after minting.
 
 ## Documentation
 
@@ -159,7 +161,9 @@ src/
     Login.jsx          POST /login
     Register.jsx       POST /register
     Dashboard.jsx      GET /api/wallet/balance
-    Gallery.jsx        GET /api/nfts, POST /api/nfts/mint (SuperAdmin/Subscriber)
+    Gallery.jsx        GET /api/nfts (one page; `mine` = own uploads)
+    NFTDetail.jsx      GET /api/nfts/:id
+    NFTActions.jsx     Mint (POST /api/nfts/:id/mint) and Edit buttons (uploader/SuperAdmin)
     Users.jsx          GET /api/users/status, deactivate/reactivate (SuperAdmin)
     NFTForm.jsx        POST /api/nfts (upload, multipart), PUT /api/nfts/:id
     PrivateRoute.jsx   auth guard

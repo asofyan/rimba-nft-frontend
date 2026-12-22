@@ -18,7 +18,7 @@ Snapshot date: **2026-12-22** · Node 22.23 · Vite 8.4 · Vitest 5.1 · React 1
 ## What works today (verifiable)
 
 ```bash
-npm test         # 3 tests: login heading, Gallery mint, no Mint for Client
+npm test         # 16 tests: routes, Gallery, NFTDetail, NFTForm
 npm run build    # production bundle in build/
 npm start        # http://localhost:3001
 ```
@@ -36,16 +36,20 @@ edit, and users, with no console errors.
 | 1 | ~~No Users page~~ | resolved: `src/components/Users.jsx` + `GET /api/users/status` | — |
 | 2 | ~~Role gate only in the backend~~ | resolved: `PrivateRoute roles={[...]}` redirects to `/dashboard` | — |
 | 3 | No bid/buy/transfer UI | Store cannot trade | Blocked by backend contract work (Phase 6) |
-| 4 | No "my NFTs" | Gallery is global; no ownership shown | Needs `uploadedBy` in the API |
-| 5 | No pagination / search | Renders every NFT | `?page&limit` + filters once the API supports it |
+| 5 | No search | Finding an item means paging through the gallery | Filters once the API supports them |
 | 6 | Token expiry mid-session is abrupt | User is redirected to `/login` and loses context | Interceptor message or refresh token |
 | 7 | No error boundary | A render error blanks the page | Class component boundary around routes |
 | 8 | ~~CRA is unmaintained~~ | resolved: migrated to Vite 8 (Phase 7) | — |
-| 9 | Few per-page tests | Only the login page and `Gallery` are covered | Testing Library cases per component with mocked `axios` |
+| 9 | Few per-page tests | Login, Register, Dashboard and Users have no tests of their own | Testing Library cases per component with mocked `axios` |
 
 ## Decision log
 
 Newest first.
+
+**2026-12-22 — Stage 2: public gallery, item page, My NFTs.**
+`/` opens the gallery, so visitors see items before they log in. Page and sort live in
+the URL, which keeps the Back button and shared links correct. "My NFTs" lists uploads,
+not wallet holdings, because wallet addresses are not verified yet.
 
 **2026-12-22 — Phase 7 implemented: Create React App replaced by Vite.**
 CRA is unmaintained and gets no security patches; over the whole upgrade

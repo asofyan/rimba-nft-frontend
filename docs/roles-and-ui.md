@@ -19,6 +19,8 @@ call sites anymore.
 
 ## What each role sees
 
+Visitors without a login see the gallery and item pages only.
+
 | Surface | Client | Subscriber | SuperAdmin |
 |---|---|---|---|
 | Navbar: Gallery | ✅ | ✅ | ✅ |
@@ -27,7 +29,8 @@ call sites anymore.
 | Dashboard: wallet balance card | ✅ | ✅ | ✅ |
 | Dashboard: gallery card | ✅ | ✅ | ✅ |
 | Dashboard: upload card | ❌ | ✅ | ✅ |
-| Gallery: mint button | ❌ | ✅ | ✅ |
+| Navbar: My NFTs | ❌ | ✅ | ✅ |
+| Mint and Edit buttons | ❌ | own uploads | ✅ |
 | `/nfts/new`, `/nfts/:id/edit` | ❌ (redirect to `/dashboard`) | ✅ | ✅ |
 | `/users` (status table) | ❌ (redirect) | ❌ (redirect) | ✅ |
 
@@ -41,7 +44,7 @@ Gallery/Upload and is redirected away from `/users`.
 | Role helpers | `src/auth.js` | `getUser()` decodes the JWT; `hasRole(...)`, `isSuperAdmin()`, `canSell()` derive booleans |
 | Navigation | `src/App.jsx` | `canSell()` → Upload link; `isSuperAdmin()` → Users link |
 | Route guard | `src/components/PrivateRoute.jsx` | `roles` prop; wrong role → `<Navigate to="/dashboard" />` instead of a 403 screen |
-| Mint button | `src/components/Gallery.jsx` | rendered only when `canSell()` |
+| Mint and Edit buttons | `src/components/NFTActions.jsx` | rendered only when `canManage(nft)` |
 | Dashboard shortcuts | `src/components/Dashboard.jsx` | upload/admin card rendered only when `canSell()` |
 
 Design rules that keep this predictable:

@@ -10,7 +10,7 @@
 | HTTP | `axios` instance in `src/api.js` | Single place for base URL, token, and error extraction |
 | Session | JWT in `localStorage` under the key `token` | Payload decoded client-side; no refresh flow |
 | State | Component state only | No Redux/Zustand/React Query; every page fetches on mount |
-| Tests | Vitest 5 + Testing Library (jsdom) | Three tests: login smoke test, two `Gallery` tests |
+| Tests | Vitest 5 + Testing Library (jsdom) | 16 tests: `App` routes, `Gallery`, `NFTDetail`, `NFTForm` |
 
 Dev server runs on **3001** (`vite.config.mjs` → `server.port`, `strictPort`),
 because the API owns 3000. It listens on `localhost` only unless `--host` is passed.
@@ -28,7 +28,9 @@ because the API owns 3000. It listens on `localhost` only unless `--host` is pas
 | `src/components/Login.jsx` | `POST /login` → store token → `/dashboard` |
 | `src/components/Register.jsx` | `POST /register` (username, password, ETH address) → `/login` |
 | `src/components/Dashboard.jsx` | `GET /api/wallet/balance`; wallet card, gallery shortcut, admin card |
-| `src/components/Gallery.jsx` | `GET /api/nfts`; cards with mint status; Admin "Mint" button → `POST /api/nfts/mint` |
+| `src/components/Gallery.jsx` | One page of `GET /api/nfts`; page and sort live in the URL; `mine` limits it to the user's uploads |
+| `src/components/NFTDetail.jsx` | `GET /api/nfts/:id`; attributes, token data, metadata link |
+| `src/components/NFTActions.jsx` | Mint (`POST /api/nfts/:id/mint`) and Edit, shown when `canManage(nft)` |
 | `src/components/NFTForm.jsx` | Create (`POST /api/nfts`, multipart) and edit (`PUT /api/nfts/:id`) in one component |
 | `src/components/Users.jsx` | `GET /api/users/status` table + deactivate/reactivate; SuperAdmin only |
 | `src/components/Logout.jsx` | Clears the token (also reachable as `/logout`) |
@@ -37,11 +39,14 @@ because the API owns 3000. It listens on `localhost` only unless `--host` is pas
 
 | Path | Guard | Component |
 |---|---|---|
-| `/login` | public | `Login` (also the default route for `/`) |
+| `/` | public | redirects to `/nfts` |
+| `/login` | public | `Login` |
 | `/register` | public | `Register` |
 | `/logout` | public | `Logout` |
 | `/dashboard` | `PrivateRoute` | `Dashboard` |
-| `/nfts` | `PrivateRoute` | `Gallery` |
+| `/nfts` | public | `Gallery` |
+| `/nfts/:id` | public | `NFTDetail` |
+| `/nfts/mine` | `PrivateRoute` + SuperAdmin/Subscriber | `Gallery mine` |
 | `/nfts/new` | `PrivateRoute` + SuperAdmin/Subscriber | `NFTForm` (create) |
 | `/nfts/:id/edit` | `PrivateRoute` + SuperAdmin/Subscriber | `NFTForm` (edit) |
 | `/users` | `PrivateRoute` + SuperAdmin | `Users` — user status table |
@@ -90,7 +95,7 @@ global store yet — and why each list page refetches after a mutation.
 |---|---|
 | Request fails | `<Alert variant="danger">` with `getErrorMessage()` |
 | Loading | Bootstrap `<Spinner>` |
-| Empty gallery | "No NFTs yet" card (`Gallery.jsx`) |
+| Empty gallery | "No NFTs here" alert (`Gallery.jsx`) |
 | Not authorised (backend `403`) | Error alert — no dedicated 403 page yet (`⚠️`) |
 | Unknown route | No catch-all route: navbar with an empty page (`⚠️`) |
 | Invalid JWT stored | `getUser()` returns `null` → `PrivateRoute` sends to `/login` |
@@ -101,6 +106,6 @@ global store yet — and why each list page refetches after a mutation.
 |---|---|
 | Env prefix | Only `VITE_` variables reach the browser, inlined at build time |
 | No TypeScript | All files are `.js`/`.jsx` (JSX only in `.jsx`) with runtime-only validation |
-| No ownership model in UI | Gallery shows global NFTs with no "mine" concept — the API has no `uploadedBy` |
-| No pagination | `GET /api/nfts` / `GET /api/users` return everything; the UI renders all |
+| "My NFTs" means uploaded by me | Tokens received by transfer are not shown until wallets are verified (Stage 3) |
+| No user pagination | `GET /api/users` returns everything; the UI renders all |
 | Port coupling | Frontend port (`vite.config.mjs`) must match the backend's `CORS_ORIGIN` |
