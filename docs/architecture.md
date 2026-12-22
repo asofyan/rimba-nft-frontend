@@ -6,12 +6,12 @@
 |---|---|---|
 | Runtime / build | React 19 + Vite 8 | No SSR; config in `vite.config.mjs`, output in `build/` |
 | Routing | `react-router-dom` 7 (`BrowserRouter`) | All routes declared in `src/App.jsx` |
-| UI | Bootstrap 5 via `react-bootstrap` | No design system, no CSS modules; `App.css`/`index.css` are near-empty |
+| UI | Bootstrap 5 via `react-bootstrap` | Rimba theme: `src/index.css` has the colour variables (light and dark), Bootstrap overrides and utility classes, `src/App.css` the page layout. No CSS modules |
 | HTTP | `axios` instance in `src/api.js` | Single place for base URL, token, and error extraction |
 | Wallet and chain | `viem` 2 in `src/wallet/` | Loaded with `import()` on the first wallet action, so it is not in the main bundle |
 | Session | JWT in `localStorage` under the key `token` | Payload decoded client-side; no refresh flow |
 | State | Component state only | No Redux/Zustand/React Query; every page fetches on mount |
-| Tests | Vitest 5 + Testing Library (jsdom) | 329 tests in 23 files; browser scenarios in `e2e/` with `playwright-core` |
+| Tests | Vitest 5 + Testing Library (jsdom) | 338 tests in 24 files; browser scenarios in `e2e/` with `playwright-core` |
 
 Dev server runs on **3001** (`vite.config.mjs` → `server.port`, `strictPort`),
 because the API owns 3000. It listens on `localhost` only unless `--host` is passed.
@@ -23,7 +23,7 @@ because the API owns 3000. It listens on `localhost` only unless `--host` is pas
 | `index.html` | HTML entry at the repo root, loads `src/index.jsx` |
 | `src/index.jsx` | React root, imports Bootstrap CSS, renders `<App />` in StrictMode |
 | `src/App.jsx` | `<Router>`, top navbar, all route declarations |
-| `src/api.js` | axios instance (`VITE_API_URL`), request interceptor (attach bearer), response interceptor (`401` → clear token + `/login`), `getErrorMessage()` |
+| `src/api.js` | axios instance (`VITE_API_URL`), request interceptor (attach bearer), response interceptor (`401`, or `403 Invalid token` → clear token + `/login`), `getErrorMessage()` |
 | `src/auth.js` | `getToken()`, `getUser()` (decode + `exp` check), `hasRole()`, `isSuperAdmin()`, `canSell()`, `canManage(nft)`, `canMint(nft)`, `getWalletAddress()`, `logout()` |
 | `src/format.js` | `formatWei()`, `parseEth()` (BigInt only, never rounded), `shortAddress()` |
 | `src/orders.js` | `canStillExecute(order)`: Seaport could still accept the signature, now or later |
@@ -43,6 +43,8 @@ because the API owns 3000. It listens on `localhost` only unless `--host` is pas
 | `src/components/Filters.jsx` | Search, price range, for sale only, traits (`GET /api/traits`); `readFilters()` turns the URL into API parameters |
 | `src/components/PagedList.jsx` | One page of any paged endpoint; the page number lives in the URL, so only one per screen |
 | `src/components/NFTGrid.jsx`, `NFTCard.jsx` | `GET /api/nfts` as cards, with the listing price; `actions` adds Mint and Edit |
+| `src/components/NFTImage.jsx` | NFT picture with a fallback when it is missing or fails to load |
+| `src/components/IdentityHeader.jsx`, `Rings.jsx` | Header of collection and profile pages; the tree-ring drawing generated for it |
 | `src/components/NFTDetail.jsx` | `GET /api/nfts/:id`; attributes, token data, `NFTActions`, `TradePanel`, `ActivityList` |
 | `src/components/NFTActions.jsx` | Mint with a royalty (uploader) and Edit (uploader, SuperAdmin), only before minting; resumes a pending mint |
 | `src/components/TradePanel.jsx` | List, buy, offer, accept and cancel for one minted NFT |
@@ -96,7 +98,7 @@ Login form or wallet ───────► { token }
 
 any request ──axios interceptor──► Authorization: Bearer <token>
 
-response 401 ──axios interceptor──► localStorage.removeItem('token')
+response 401, or 403 Invalid token ──axios interceptor──► localStorage.removeItem('token')
                                      window.location = '/login'
 ```
 

@@ -25,28 +25,27 @@ The backend must be running: <http://localhost:3000> (see `../backend/README.md`
 
 ## Requirements
 
-- **Node.js 22.12+** — required by Vitest 5 (verified on Node 22.23, npm 10.9)
+- **Node.js 22.13+** — required by the backend's Hardhat; Vitest 5 needs 22.12 (verified on Node 22.23, npm 10.9)
 - The backend running and reachable at `VITE_API_URL`
 - Port **3001** free — the dev server exits if it is taken
 - To mint or trade: a browser wallet such as MetaMask (see [Try it with MetaMask](#try-it-with-metamask))
 
 ## Quick start
 
+To start the whole project (database, chain, API and this site), clone the backend beside this folder and use
+`../backend/tools/dev.sh setup`, then `start`. For this site alone:
+
 ```bash
 npm install
 npm start        # -> http://localhost:3001
 ```
 
-That is enough for a default local setup: the shipped `.env` points at
+No `.env` is needed for a default local setup: the app uses the API at
 `http://localhost:3000`, and `vite.config.mjs` runs the dev server on port 3001.
 
 ## Configuration
 
-`.env` is committed with a working local default:
-
-```dotenv
-VITE_API_URL=http://localhost:3000
-```
+To change a setting, copy `.env.example` to `.env`:
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -144,7 +143,7 @@ The chain keeps its state in memory. After a restart, deploy again; minted NFTs 
   the token. No transaction and no gas.
 - A password account links a wallet once, from the dashboard. A linked wallet cannot be changed.
   Minting and trading need it, and the wallet's active account must be the linked one.
-- `src/api.js` attaches `Authorization: Bearer <token>` to every call. On `401` it clears the
+- `src/api.js` attaches `Authorization: Bearer <token>` to every call. On `401`, or `403 Invalid token`, it clears the
   token and redirects to `/login`, except for wallet sign-in requests.
 - `src/auth.js` decodes the JWT payload client-side (`id`, `role`, `username`, `walletAddress`)
   and treats an expired `exp` as logged out.
@@ -178,7 +177,7 @@ npm test
 npm run build
 ```
 
-329 tests in 23 files, no backend or wallet needed. Test files sit next to the code they test
+338 tests in 24 files, no backend or wallet needed. Test files sit next to the code they test
 (`*.test.js`, `*.test.jsx`). The largest are `src/wallet/trade.test.js` (order checks and
 cancel-first rules) and `src/components/TradePanel.test.jsx` (trading on the item page).
 
@@ -200,11 +199,11 @@ and screenshots are kept and their folder is printed.
 | Variable | Default | Purpose |
 |---|---|---|
 | `E2E_BACKEND_DIR` | `../backend` | Backend checkout to copy |
-| `E2E_MONGOD` | `../.local/mongodb-macos-x86_64-7.0.14/bin/mongod` | MongoDB program to start |
+| `E2E_MONGOD` | `mongod` in `PATH`, then `../.local/mongodb-*/bin/mongod` | MongoDB program to start |
 | `E2E_BASE_PORT` | `19100` | First of four ports in a row: API, website, MongoDB, chain |
 | `E2E_CHROME_CHANNEL` | `chrome` | Playwright browser channel |
 
-The first two defaults are relative to this folder, so set them when running from a git worktree.
+`../` is relative to this folder, so set the first two when running from a git worktree.
 
 ## Documentation
 
@@ -212,7 +211,8 @@ Living docs in [`docs/`](docs/README.md) — keep them in sync with the code:
 
 - [`docs/architecture.md`](docs/architecture.md) — stack, modules, routes, auth, wallet and order flows, safety guards
 - [`docs/roles-and-ui.md`](docs/roles-and-ui.md) — what each role sees, where the UI is gated
-- [`docs/development-state.md`](docs/development-state.md) — phase status, known gaps, decision log
+- [`docs/development-state.md`](docs/development-state.md) — **start here to resume work**: status, open work, known gaps, decision log
+- [Deployment guide](https://github.com/asofyan/rimba-nft-store/blob/main/docs/deployment.md) — server and Base Sepolia, in the backend repository
 
 ## Project layout
 
@@ -261,3 +261,7 @@ e2e/
 | `Order changed` | the order does not match the screen, the chain or the pinned fee address → reload and check the price; if it stays, check `VITE_FEE_RECIPIENT` |
 | Listing or offer refused because of older orders | cancel them with the buttons shown, then try again |
 | NFT image broken after restart | local disk storage + `PROJECT_URL` mismatch; images live under the backend's `uploads/` |
+
+## License
+
+[MIT](LICENSE). The font Familjen Grotesk in `src/fonts/` has its own license, the SIL Open Font License.

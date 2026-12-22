@@ -14,9 +14,7 @@ const { installWallet } = require('./testWallet.cjs');
 
 const FRONTEND = path.resolve(__dirname, '..');
 const BACKEND = path.resolve(process.env.E2E_BACKEND_DIR || path.join(FRONTEND, '../backend'));
-const MONGOD = path.resolve(
-  process.env.E2E_MONGOD || path.join(FRONTEND, '../.local/mongodb-macos-x86_64-7.0.14/bin/mongod')
-);
+const MONGOD = findMongod();
 const CHROME = process.env.E2E_CHROME_CHANNEL || 'chrome';
 const BASE_PORT = Number(process.env.E2E_BASE_PORT || 19100);
 const PORTS = { api: BASE_PORT, web: BASE_PORT + 1, mongo: BASE_PORT + 2, rpc: BASE_PORT + 3 };
@@ -45,6 +43,15 @@ const chainAbi = parseAbi([
   'function allowance(address, address) view returns (uint256)',
   'function getOrderStatus(bytes32) view returns (bool isValidated, bool isCancelled, uint256 totalFilled, uint256 totalSize)',
 ]);
+
+/** E2E_MONGOD, lalu mongod di PATH, lalu tarball di ../.local (sama dengan tools/dev.sh backend). */
+function findMongod() {
+  if (process.env.E2E_MONGOD) return path.resolve(process.env.E2E_MONGOD);
+  const local = path.join(FRONTEND, '../.local');
+  const tarballs = fs.existsSync(local) ? fs.readdirSync(local).filter((name) => name.startsWith('mongodb-')) : [];
+  const dirs = [...(process.env.PATH || '').split(path.delimiter), ...tarballs.map((name) => path.join(local, name, 'bin'))];
+  return dirs.map((dir) => path.join(dir, 'mongod')).find((file) => fs.existsSync(file)) || 'mongod';
+}
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

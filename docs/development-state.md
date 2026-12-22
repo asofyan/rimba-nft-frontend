@@ -2,6 +2,19 @@
 
 Snapshot date: **2026-12-22** · Node 22.23 · Vite 8.4 · Vitest 5.1 · React 19.3 · React Router 7.18 · viem 2.58
 
+## Resume here
+
+**State on 2026-12-22:** all phases below are finished and merged to `main`. Nothing has been deployed.
+Setup on a new computer, what was built, and next steps for the whole project are in the backend repository:
+[docs/development-state.md](https://github.com/asofyan/rimba-nft-store/blob/main/docs/development-state.md#resume-here).
+Server deployment: [docs/deployment.md](https://github.com/asofyan/rimba-nft-store/blob/main/docs/deployment.md).
+
+Frontend work that is still open, most useful first:
+
+1. Try the whole flow with a real MetaMask (gap 11).
+2. WETH unwrap and NFT transfer (gap 12): sellers who accept an offer receive WETH.
+3. An error boundary (gap 7).
+
 ## Phases
 
 | Phase | Scope | Status |
@@ -14,11 +27,12 @@ Snapshot date: **2026-12-22** · Node 22.23 · Vite 8.4 · Vitest 5.1 · React 1
 | 5 | 3-tier roles in UI (`hasRole`/`canSell`/`isSuperAdmin`), Users page with user status | ✅ done |
 | 6 | Marketplace UI: Stage 3 (wallet sign-in, self-mint, item, collection and profile pages), Stage 4 (list, buy, cancel), Stage 5 (search, filters, WETH offers) | ✅ done |
 | 7 | Stack upgrade: CRA → Vite 8 + Vitest 5, React 19, React Router 7 | ✅ done |
+| 8 | Rimba theme: light and dark, phone to desktop, own icon and self-hosted font | ✅ done |
 
 ## What works today (verifiable)
 
 ```bash
-npm test         # 329 tests, no backend needed
+npm test         # 338 tests, no backend needed
 npm run build    # production bundle in build/
 npm start        # http://localhost:3001
 npm run e2e      # browser scenarios for Stages 3-5, starts its own stack
@@ -30,13 +44,8 @@ Manual check: [Try it with MetaMask](../README.md#try-it-with-metamask) in the r
 
 | # | Gap | Impact | Sketch of a fix |
 |---|---|---|---|
-| 1 | ~~No Users page~~ | resolved: `src/components/Users.jsx` + `GET /api/users/status` | — |
-| 2 | ~~Role gate only in the backend~~ | resolved: `PrivateRoute roles={[...]}` redirects to `/dashboard` | — |
-| 3 | ~~No bid/buy UI~~ | resolved: `TradePanel.jsx`, `src/wallet/trade.js` | — |
-| 5 | ~~No search~~ | resolved: `Filters.jsx` | — |
 | 6 | Token expiry mid-session is abrupt | User is redirected to `/login` and loses context | Interceptor message or refresh token |
 | 7 | No error boundary | A render error blanks the page | Class component boundary around routes |
-| 8 | ~~CRA is unmaintained~~ | resolved: migrated to Vite 8 (Phase 7) | — |
 | 9 | Few per-page tests | Register, Dashboard and Users have no tests of their own | Testing Library cases per component with mocked `axios` |
 | 10 | No external security audit | Unknown bugs could cost users money | Audit **before** any mainnet use |
 | 11 | No recorded test with a real wallet or a public chain | `npm run e2e` uses its own test wallet on chain 1337 | Manual MetaMask run, then Base Sepolia |
@@ -46,6 +55,14 @@ Manual check: [Try it with MetaMask](../README.md#try-it-with-metamask) in the r
 ## Decision log
 
 Newest first.
+
+**2026-12-22 — MIT license; `.env` is no longer tracked.**
+The repository is public, so local settings now start from `.env.example`. Without a `.env` the app uses
+`http://localhost:3000`, so nothing changes for local work.
+
+**2026-12-22 — Rimba theme on Bootstrap variables, without a UI library.**
+Colours are CSS variables in `src/index.css`, light or dark follows the system, and page layout is in `src/App.css`.
+The font is stored in `src/fonts/` (SIL Open Font License), so no visitor data goes to a font service.
 
 **2026-12-22 — Browser scenarios run against a real stack.**
 `npm run e2e` starts its own MongoDB, chain, backend and website, and checks balances and owners on
