@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Alert, Badge, Button, Table } from 'react-bootstrap';
 import { getWalletAddress } from '../auth';
 import { formatWei } from '../format';
+import { canStillExecute, STILL_EXECUTABLE_TEXT } from '../orders';
 import { walletErrorMessage } from '../wallet/errors';
 import PagedList from './PagedList';
 import WalletPicker from './WalletPicker';
@@ -77,6 +78,7 @@ const OrderList = ({ kind, offerer }) => {
             <tbody>
               {orders.map((order) => {
                 const status = cancelled.includes(order.orderHash) ? 'cancelled' : order.status;
+                const canCancel = !cancelled.includes(order.orderHash) && canStillExecute(order);
                 const { label, ...badge } = STATUSES[status];
                 return (
                   <tr key={order.orderHash}>
@@ -94,11 +96,14 @@ const OrderList = ({ kind, offerer }) => {
                           <div>The signature is still valid, so this order can become active again until it is cancelled.</div>
                         </div>
                       )}
+                      {own && canCancel && status === 'cancelled' && (
+                        <div className="small text-muted">{STILL_EXECUTABLE_TEXT}</div>
+                      )}
                     </td>
                     <td>{new Date(order.endTime).toLocaleString()}</td>
                     {own && (
                       <td>
-                        {(status === 'active' || status === 'inactive') && (
+                        {canCancel && (
                           <Button
                             variant="outline-danger"
                             size="sm"

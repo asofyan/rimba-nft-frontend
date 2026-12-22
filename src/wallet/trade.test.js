@@ -445,7 +445,7 @@ describe('listing sendiri yang masih bisa hidup lagi', () => {
 
   test.each(['active', 'inactive'])('%s: terima offer ditolak sebelum approve', async (status) => {
     serve([own({ status })]);
-    await expect(accept()).rejects.toMatchObject({ code: 'LISTING_MUST_BE_CANCELLED', orderHash: '0xold' });
+    await expect(accept()).rejects.toMatchObject({ code: 'LISTING_MUST_BE_CANCELLED', orderHashes: ['0xold'] });
     expect(sent()).toEqual([]);
   });
 
@@ -472,6 +472,86 @@ describe('listing sendiri yang masih bisa hidup lagi', () => {
     });
     await expect(accept()).rejects.toThrow('mati');
     expect(sent()).toEqual([]);
+  });
+});
+
+describe('order sendiri yang bisa hidup lagi', () => {
+  const own = (orderHash, extra) => ({
+    orderHash, kind: 'offer', offerer: ME, tokenId: '1', status: 'inactive', reason: 'ALREADY_OWNER',
+    endTime: '2999-01-01T00:00:00.000Z', priceWei: '2000', ...extra,
+  });
+  const serve = (orders) => {
+    api.get.mockImplementation(async (url, { params } = {}) => ({
+      data:
+        url === '/api/orders'
+          ? { items: orders.filter((o) => o.status === params.status && o.kind === params.kind), totalPages: 1 }
+          : { order: makeOrder('offer') },
+    }));
+    api.post.mockImplementation(async (url) => ({
+      data: url.endsWith('prepare')
+        ? { order: {}, typedData: { domain: { verifyingContract: SEAPORT }, message: makeOrder(kind).components } }
+        : { order: { orderHash: '0xnew' } },
+    }));
+  };
+  let kind;
+  const create = (k) => {
+    kind = k;
+    return createOrder({ kind, nft: { _id: 'n1', tokenId: '1' }, priceWei: '1000', durationSeconds: 3600, walletAddress: ME });
+  };
+  const accept = () => fulfillOrder({ orderHash: '0xabc', expected: seen('offer'), walletAddress: ME });
+
+  test.each([['listing baru', () => create('listing')], ['terima offer', accept]])(
+    '%s ditolak bila listing lama berstatus TOKEN_REUSED', async (_, action) => {
+      serve([own('0x1', { kind: 'listing', status: 'cancelled', reason: 'TOKEN_REUSED' })]);
+      await expect(action()).rejects.toMatchObject({ code: 'LISTING_MUST_BE_CANCELLED', orderHashes: ['0x1'] });
+      expect(sent()).toEqual([]);
+    }
+  );
+
+  test.each([['listing baru', () => create('listing')], ['terima offer', accept]])(
+    '%s ditolak selama ada offer sendiri untuk token itu, dengan semua hash', async (_, action) => {
+      serve([
+        own('0x1'), own('0x2', { status: 'active' }), own('0x3', { status: 'cancelled', reason: 'TOKEN_REUSED' }),
+        own('0x4', { tokenId: '2' }), own('0x5', { endTime: '2020-01-01T00:00:00.000Z' }),
+        own('0x6', { status: 'cancelled', reason: null }), own('0x7', { offerer: STRANGER }),
+      ]);
+      const error = await action().catch((err) => err);
+      expect(error).toMatchObject({ code: 'OFFER_MUST_BE_CANCELLED' });
+      expect([...error.orderHashes].sort()).toEqual(['0x1', '0x2', '0x3']);
+      expect(sent()).toEqual([]);
+      expect(api.post).not.toHaveBeenCalled();
+    }
+  );
+
+  test('offer baru ditolak bila approval WETH menghidupkan offer lama, juga untuk token lain', async () => {
+    serve([
+      own('0x1', { reason: 'NOT_APPROVED', tokenId: '2' }), own('0x2', { reason: 'INSUFFICIENT_WETH' }),
+      own('0x3', { status: 'cancelled', reason: 'TOKEN_REUSED', tokenId: '3' }),
+    ]);
+    const error = await create('offer').catch((err) => err);
+    expect(error).toMatchObject({ code: 'OFFER_MUST_BE_CANCELLED' });
+    expect([...error.orderHashes].sort()).toEqual(['0x1', '0x2', '0x3']);
+    expect(sent()).toEqual([]);
+  });
+
+  test('offer aktif atau yang tertahan karena sudah memiliki NFT lain tidak menghalangi offer baru', async () => {
+    serve([own('0x1', { status: 'active', tokenId: '2' }), own('0x2', { tokenId: '3' })]);
+    expect(await create('offer')).toEqual({ orderHash: '0xnew' });
+  });
+
+  test.each(['prepare', 'submit'])('kode yang sama dari server saat %s dipetakan', async (step) => {
+    serve([]);
+    const working = api.post.getMockImplementation();
+    api.post.mockImplementation(async (url) => {
+      if (url.endsWith('prepare') === (step === 'prepare')) {
+        const data = { error: 'Cancel your old offer', code: 'OFFER_MUST_BE_CANCELLED', orderHash: '0x9' };
+        throw Object.assign(new Error('409'), { response: { status: 409, data } });
+      }
+      return working(url);
+    });
+    await expect(create('listing')).rejects.toMatchObject({
+      code: 'OFFER_MUST_BE_CANCELLED', message: 'Cancel your old offer', orderHashes: ['0x9'],
+    });
   });
 });
 

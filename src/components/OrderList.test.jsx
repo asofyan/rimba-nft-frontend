@@ -81,6 +81,29 @@ test.each([
   expect(within(row).getByText(/become active again/)).toBeInTheDocument();
 });
 
+test('TOKEN_REUSED: pemilik melihat penjelasan dan tombol batal sampai dibatalkan; orang lain tidak', async () => {
+  mockOrders({ ...order, status: 'cancelled', reason: 'TOKEN_REUSED' });
+  cancelOrder.mockResolvedValue('0xhash');
+  const { unmount } = renderList();
+  expect(await screen.findByText(/can still be executed on chain/)).toBeInTheDocument();
+  await act(async () => fireEvent.click(cancelButton()));
+  expect(cancelButton()).not.toBeInTheDocument();
+  expect(screen.queryByText(/can still be executed/)).not.toBeInTheDocument();
+  unmount();
+  loginAs(other);
+  renderList();
+  await screen.findByText('Cancelled');
+  expect(cancelButton()).not.toBeInTheDocument();
+  expect(screen.queryByText(/can still be executed/)).not.toBeInTheDocument();
+});
+
+test('stillExecutable dari server mengalahkan reason', async () => {
+  mockOrders({ ...order, status: 'cancelled', reason: 'TOKEN_REUSED', stillExecutable: false });
+  renderList();
+  await screen.findByText('Cancelled');
+  expect(cancelButton()).not.toBeInTheDocument();
+});
+
 test.each([
   ['wallet lain', other],
   ['akun tanpa wallet', null],

@@ -1,6 +1,7 @@
 // Memuat viem: dari komponen, pakai `await import('../wallet/trade')`.
 import { getAddress, isAddress, parseAbi, zeroAddress, zeroHash } from 'viem';
 import api from '../api';
+import { canStillExecute } from '../orders';
 import { collectionAbi, seaportAbi, wethAbi } from './abi';
 import { WalletError } from './errors';
 import { connectAs } from './wallet';
@@ -131,21 +132,53 @@ async function listOwnOrders({ address }, kind, status) {
   return [...orders.values()];
 }
 
-/**
- * Approval baru menghidupkan lagi listing lama milik user untuk token yang sama, dan orang lain
- * bisa langsung membelinya dengan harga lama. Jadi listing itu harus dibatalkan dulu.
- */
-async function assertNoOwnListing(session, tokenId) {
-  const listings = await Promise.all(['active', 'inactive'].map((status) => listOwnOrders(session, 'listing', status)));
-  const old = listings.flat().find((o) => o.tokenId === String(tokenId) && Date.parse(o.endTime) > Date.now());
-  if (old) {
-    throw new WalletError(
-      'LISTING_MUST_BE_CANCELLED',
-      'You have an older listing for this NFT that someone could still buy at its old price. Cancel it first.',
-      { orderHash: old.orderHash }
-    );
-  }
+/** Order user yang tanda tangannya masih bisa dieksekusi, termasuk yang sudah ditutup di situs ini. */
+async function listExecutable(session, kind) {
+  const lists = await Promise.all(
+    ['active', 'inactive', 'cancelled'].map((status) => listOwnOrders(session, kind, status))
+  );
+  return lists.flat().filter(canStillExecute);
 }
+
+const MUST_CANCEL = {
+  LISTING_MUST_BE_CANCELLED:
+    'You have an older listing for this NFT that someone could still buy at its old price. Cancel it first.',
+  OFFER_MUST_BE_CANCELLED:
+    'You have older offers that could become active again, and someone could accept them at their old price. Cancel them first.',
+};
+
+function requireNone(code, orders) {
+  if (orders.length === 0) return;
+  throw new WalletError(code, MUST_CANCEL[code], { orderHashes: [...new Set(orders.map((o) => o.orderHash))] });
+}
+
+/**
+ * Sebelum NFT disetujui untuk dijual. Listing lama hidup lagi begitu token disetujui, dan offer lama
+ * milik penjual hidup lagi begitu NFT berpindah: pembelinya bisa menjualnya balik dengan harga lama.
+ */
+async function assertSafeToSell(session, tokenId) {
+  const sameToken = (o) => o.tokenId === String(tokenId);
+  requireNone('LISTING_MUST_BE_CANCELLED', (await listExecutable(session, 'listing')).filter(sameToken));
+  requireNone('OFFER_MUST_BE_CANCELLED', (await listExecutable(session, 'offer')).filter(sameToken));
+}
+
+/** Sebelum menambah WETH atau allowance: keduanya menghidupkan offer lama untuk token mana pun. */
+async function assertSafeToOffer(session) {
+  const waiting = ['NOT_APPROVED', 'INSUFFICIENT_WETH'];
+  const offers = await listExecutable(session, 'offer');
+  requireNone(
+    'OFFER_MUST_BE_CANCELLED',
+    offers.filter((o) => o.status === 'cancelled' || (o.status === 'inactive' && waiting.includes(o.reason)))
+  );
+}
+
+/** api.post ke route order; penolakan server karena order lama menjadi WalletError yang sama. */
+const postOrder = (url, body) =>
+  api.post(url, body).catch((err) => {
+    const { code, error, orderHash } = err.response?.data ?? {};
+    if (!MUST_CANCEL[code]) throw err;
+    throw new WalletError(code, error || MUST_CANCEL[code], { orderHashes: orderHash ? [orderHash] : [], cause: err });
+  });
 
 // Allowance mencakup semua offer aktif. Saldo hanya dijamin cukup untuk offer ini:
 // offer lain berbagi saldo yang sama, seperti di marketplace lain.
@@ -291,8 +324,9 @@ export async function mintNft({ nftId, royaltyBps, walletAddress, onSent }) {
  */
 export async function createOrder({ kind, nft, priceWei, feeWei, royaltyWei, durationSeconds, walletAddress }) {
   const session = await connectTrusted(walletAddress);
-  if (kind === 'listing') await assertNoOwnListing(session, nft.tokenId);
-  const { data } = await api.post('/api/orders/prepare', {
+  if (kind === 'listing') await assertSafeToSell(session, nft.tokenId);
+  else await assertSafeToOffer(session);
+  const { data } = await postOrder('/api/orders/prepare', {
     kind,
     nftId: nft._id,
     priceWei: String(priceWei),
@@ -317,7 +351,7 @@ export async function createOrder({ kind, nft, priceWei, feeWei, royaltyWei, dur
     primaryType: 'OrderComponents',
     message: components,
   });
-  const res = await api.post('/api/orders', { ...data.order, signature });
+  const res = await postOrder('/api/orders', { ...data.order, signature });
   return res.data.order;
 }
 
@@ -331,7 +365,7 @@ export async function fulfillOrder({ orderHash, expected, walletAddress }) {
   if (order.status !== 'active') throw orderUnavailable();
   assertOrderMatches(order, expected, session.config, await readRoyalty(session, expected.tokenId, expected.priceWei));
   if (order.kind === 'offer') {
-    await assertNoOwnListing(session, expected.tokenId);
+    await assertSafeToSell(session, expected.tokenId);
     await approveNft(session, expected.tokenId);
   }
   return send(session, {

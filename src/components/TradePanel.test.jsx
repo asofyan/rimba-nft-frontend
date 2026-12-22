@@ -19,7 +19,7 @@ const fail = (code, extra) => Object.assign(new Error(`pesan ${code}`), { code, 
 const makeOrder = (kind, orderHash, offerer, extra) => ({
   orderHash, kind, offerer, status: 'active', reason: null, nftId: '1', tokenId: '0',
   priceWei: String(ETH), currency: kind === 'listing' ? 'ETH' : 'WETH',
-  feeWei: '25000000000000000', royaltyWei: '50000000000000000', endTime: '2027-01-01T00:00:00.000Z', ...extra,
+  feeWei: '25000000000000000', royaltyWei: '50000000000000000', endTime: '2999-01-01T00:00:00.000Z', ...extra,
 });
 
 // Server tiruan: isinya diubah oleh tes, seperti indexer mengubah data.
@@ -370,7 +370,7 @@ test('listing lama menghalangi terima offer: pesan dengan tombol batal, lalu off
   renderPanel();
   const accept = await screen.findByRole('button', { name: 'Accept' });
   db.orders.push(old); // belum tampil di layar
-  fulfillOrder.mockRejectedValue(fail('LISTING_MUST_BE_CANCELLED', { orderHash: '0x33' }));
+  fulfillOrder.mockRejectedValue(fail('LISTING_MUST_BE_CANCELLED', { orderHashes: ['0x33'] }));
   cancelOrder.mockImplementation(async () => {
     settle('0x33', 'cancelled');
     return '0xtx';
@@ -381,6 +381,47 @@ test('listing lama menghalangi terima offer: pesan dengan tombol batal, lalu off
   expect(await screen.findByText('Order cancelled.')).toBeInTheDocument();
   expect(cancelOrder).toHaveBeenCalledWith({ orderHash: '0x33', walletAddress: SELLER });
   await waitFor(() => expect(button('Accept')).toBeEnabled());
+});
+
+test('beberapa offer lama: batalkan satu per satu, lalu lanjut menjual dengan harga yang sudah diisi', async () => {
+  loginAs(SELLER);
+  renderPanel();
+  await screen.findByRole('button', { name: 'List for sale' });
+  // 0x45 untuk token lain: riwayatnya tidak ada di halaman NFT ini
+  db.orders.push(makeOrder('offer', '0x44', SELLER, { status: 'inactive' }), makeOrder('offer', '0x45', SELLER, { nftId: '2' }));
+  createOrder.mockRejectedValue(fail('OFFER_MUST_BE_CANCELLED', { orderHashes: ['0x44', '0x45'] }));
+  typePrice('Price (ETH)', '1.2');
+  fireEvent.click(button('List for sale'));
+  expect(await screen.findByText('pesan OFFER_MUST_BE_CANCELLED')).toBeInTheDocument();
+  expect(button('Cancel old offer 2')).toBeEnabled();
+
+  // Penolakan di wallet tidak menghilangkan tombolnya
+  cancelOrder.mockRejectedValueOnce(Object.assign(new Error('x'), { cause: { code: 4001 } }));
+  fireEvent.click(button('Cancel old offer 1'));
+  expect(await screen.findByText('You rejected the request in your wallet.')).toBeInTheDocument();
+  expect(button('Cancel old offer 1')).toBeEnabled();
+
+  cancelOrder.mockImplementation(async ({ orderHash }) => settle(orderHash, 'cancelled'));
+  fireEvent.click(button('Cancel old offer 1'));
+  await waitFor(() => expect(button('Cancel old offer')).toBeEnabled());
+  fireEvent.click(button('Cancel old offer'));
+  await waitFor(() => expect(button('Cancel old offer')).toBeNull());
+  expect(cancelOrder.mock.calls.map(([{ orderHash }]) => orderHash)).toEqual(['0x44', '0x44', '0x45']);
+  expect(api.get).toHaveBeenCalledWith('/api/activities', { params: { address: SELLER, type: 'cancel', limit: 50 } });
+  expect(screen.getByLabelText('Price (ETH)')).toHaveValue('1.2');
+  await waitFor(() => expect(button('List for sale')).toBeEnabled());
+});
+
+test('order TOKEN_REUSED milik sendiri: penjelasan dan tombol batal; yang benar-benar batal tidak tampil', async () => {
+  loginAs(BUYER);
+  db.orders.push(
+    makeOrder('offer', '0x55', BUYER, { status: 'cancelled', reason: 'TOKEN_REUSED' }),
+    makeOrder('listing', '0x56', BUYER, { status: 'cancelled' })
+  );
+  renderPanel();
+  expect(await screen.findByText(/can still be executed on chain/)).toBeInTheDocument();
+  expect(button('Cancel offer')).toBeEnabled();
+  expect(button('Cancel listing')).toBeNull();
 });
 
 test('batal: form jual kembali setelah server mencatatnya', async () => {

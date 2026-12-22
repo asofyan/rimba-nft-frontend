@@ -4,6 +4,7 @@ import { Alert, Button, Form, Spinner, Table } from 'react-bootstrap';
 import api, { getErrorMessage } from '../api';
 import { getUser, getWalletAddress } from '../auth';
 import { formatWei, parseEth } from '../format';
+import { canStillExecute, LIVE, STILL_EXECUTABLE_TEXT } from '../orders';
 import { pollUntil } from '../poll';
 import { walletErrorMessage } from '../wallet/errors';
 import OfferList from './OfferList';
@@ -12,7 +13,9 @@ import WalletPicker from './WalletPicker';
 const MAX_PRICE = 10n ** 27n; // batas server
 const DAY = 24 * 60 * 60;
 const DURATIONS = [1, 3, 7, 30, 90, 180];
-const LIVE = ['active', 'inactive'];
+
+// Order lama yang harus dibatalkan dulu, dan jenisnya
+const BLOCKED_BY = { LISTING_MUST_BE_CANCELLED: 'listing', OFFER_MUST_BE_CANCELLED: 'offer' };
 
 // Data di layar sudah usang: user harus memuat ulang sebelum bertransaksi lagi.
 const STALE_CODES = ['ORDER_CHANGED', 'ORDER_UNAVAILABLE', 'ORDER_EXISTS', 'TX_REVERTED'];
@@ -131,6 +134,11 @@ const OwnOrder = ({ order, disabled, onCancel }) => (
         again at the same price. Cancel it if you no longer want it.
       </Alert>
     )}
+    {order.status === 'cancelled' && (
+      <Alert variant="warning" className="mb-2">
+        {STILL_EXECUTABLE_TEXT}
+      </Alert>
+    )}
     <Button variant="outline-danger" size="sm" disabled={disabled} onClick={() => onCancel(order.orderHash)}>
       Cancel {order.kind}
     </Button>
@@ -144,9 +152,9 @@ async function loadOrders(nft, walletAddress) {
     api.get('/api/config'),
     nft.listing && api.get(`/api/orders/${nft.listing.orderHash}`), // status disegarkan dari chain
     orders({ kind: 'offer', status: 'active' }),
-    ...(walletAddress ? LIVE.map((status) => orders({ offerer: walletAddress, status })) : []),
+    ...(walletAddress ? [...LIVE, 'cancelled'].map((status) => orders({ offerer: walletAddress, status })) : []),
   ]);
-  return { feeBps: config.data.feeBps, listing: listing?.data.order ?? null, offers, own: own.flat() };
+  return { feeBps: config.data.feeBps, listing: listing?.data.order ?? null, offers, own: own.flat().filter(canStillExecute) };
 }
 
 // Jual, beli, tawar, terima, dan batal untuk satu NFT yang sudah di-mint.
@@ -156,7 +164,8 @@ const TradePanel = ({ nft, onNftChange }) => {
   const [version, setVersion] = useState(0);
   const [data, setData] = useState(null);
   const [tx, setTx] = useState(null); // { text, action? } selama transaksi berjalan
-  const [notice, setNotice] = useState(null); // { variant, text, stale?, oldListing? }
+  const [notice, setNotice] = useState(null); // { variant, text, stale? }
+  const [blockers, setBlockers] = useState([]); // [{ kind, orderHash }] yang harus dibatalkan sebelum mengulang
   const running = useRef(null); // AbortController; juga menahan klik kedua sebelum render
 
   const key = [nft._id, nft.owner, nft.listing?.orderHash, walletAddress, version].join(':');
@@ -221,8 +230,9 @@ const TradePanel = ({ nft, onNftChange }) => {
       if (signal.aborted) return;
       if (err.code !== 'TX_PENDING') {
         const stale = STALE_CODES.includes(err.response?.data?.code ?? err.code);
-        const oldListing = err.code === 'LISTING_MUST_BE_CANCELLED' ? err.orderHash : null;
-        end({ variant: 'danger', text: walletErrorMessage(err, 'Transaction failed'), stale, oldListing });
+        const kind = BLOCKED_BY[err.code];
+        if (kind) setBlockers(err.orderHashes.map((orderHash) => ({ kind, orderHash })));
+        end({ variant: 'danger', text: walletErrorMessage(err, 'Transaction failed'), stale });
         return;
       }
       pending = true;
@@ -245,10 +255,10 @@ const TradePanel = ({ nft, onNftChange }) => {
   };
 
   // Riwayat ditulis indexer setelah pemilik diperbarui, jadi ketiganya sudah cocok dengan chain.
-  const orderSettled = (orderHash) => async () => {
+  const orderSettled = (orderHash, history = { nftId: nft._id }) => async () => {
     const [order, activities] = await Promise.all([
       api.get(`/api/orders/${orderHash}`),
-      api.get('/api/activities', { params: { nftId: nft._id, limit: 50 } }),
+      api.get('/api/activities', { params: { ...history, limit: 50 } }),
     ]);
     if (LIVE.includes(order.data.order.status)) return null;
     if (!activities.data.items.some((a) => a.orderHash === orderHash)) return null;
@@ -258,13 +268,15 @@ const TradePanel = ({ nft, onNftChange }) => {
 
   const success = (text) => ({ variant: 'success', text });
 
-  const create = (kind, terms) =>
-    run({
+  const create = (kind, terms) => {
+    setBlockers([]);
+    return run({
       action: ({ createOrder }) => createOrder({ kind, nft, ...terms, walletAddress }),
       settled: getNft,
       describe: () => success(kind === 'listing' ? 'Your NFT is listed for sale.' : 'Your offer is active.'),
       creates: true,
     });
+  };
 
   const fulfill = (order) => {
     const { kind, orderHash, priceWei, feeWei, royaltyWei, offerer } = order;
@@ -277,6 +289,7 @@ const TradePanel = ({ nft, onNftChange }) => {
       offerer: kind === 'listing' ? nft.owner : offerer,
     };
     const buyer = kind === 'listing' ? walletAddress : offerer;
+    setBlockers([]);
     return run({
       action: ({ fulfillOrder }) => fulfillOrder({ orderHash, expected, walletAddress }),
       settled: orderSettled(orderHash),
@@ -287,11 +300,15 @@ const TradePanel = ({ nft, onNftChange }) => {
     });
   };
 
+  // Order lama bisa untuk NFT lain, jadi riwayatnya dicari lewat wallet
   const cancel = (orderHash) =>
     run({
       action: ({ cancelOrder }) => cancelOrder({ orderHash, walletAddress }),
-      settled: orderSettled(orderHash),
-      describe: () => success('Order cancelled.'),
+      settled: orderSettled(orderHash, { address: walletAddress, type: 'cancel' }),
+      describe: () => {
+        setBlockers((prev) => prev.filter((b) => b.orderHash !== orderHash));
+        return success('Order cancelled.');
+      },
     });
 
   const isOwner = walletAddress !== null && nft.owner === walletAddress;
@@ -316,7 +333,7 @@ const TradePanel = ({ nft, onNftChange }) => {
       );
     }
     const listing = data.listing?.orderHash === nft.listing?.orderHash ? data.listing : null;
-    const hasOwn = (kind) => data.own.some((order) => order.kind === kind);
+    const hasOwn = (kind) => data.own.some((order) => order.kind === kind && LIVE.includes(order.status));
     const newKind = isOwner ? 'listing' : 'offer';
     return (
       <>
@@ -396,17 +413,25 @@ const TradePanel = ({ nft, onNftChange }) => {
               Reload
             </Button>
           )}
-          {notice.oldListing && (
+        </Alert>
+      )}
+      {blockers.length > 0 && (
+        <Alert variant="warning">
+          <p>Cancel these on chain, then try again:</p>
+          {blockers.map(({ kind, orderHash }, i) => (
             <Button
-              className="mt-2"
+              key={orderHash}
+              className="me-2"
               variant="outline-danger"
               size="sm"
+              title={orderHash}
               disabled={disabled}
-              onClick={() => cancel(notice.oldListing)}
+              onClick={() => cancel(orderHash)}
             >
-              Cancel old listing
+              Cancel old {kind}
+              {blockers.length > 1 && ` ${i + 1}`}
             </Button>
-          )}
+          ))}
         </Alert>
       )}
       {renderOrders()}
