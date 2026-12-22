@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import api from '../api';
+import { mintNft } from '../wallet/trade';
 import Gallery from './Gallery';
 
 vi.mock('../api', () => ({
@@ -8,8 +9,18 @@ vi.mock('../api', () => ({
   getErrorMessage: (err, fallback) => fallback,
 }));
 
+vi.mock('../wallet/trade', () => ({ mintNft: vi.fn() }));
+
 const loginAs = (role, id = 'u1') =>
-  localStorage.setItem('token', `x.${btoa(JSON.stringify({ id, role, username: 'u', exp: 9999999999 }))}.x`);
+  localStorage.setItem(
+    'token',
+    `x.${btoa(JSON.stringify({ id, role, username: 'u', walletAddress: '0xA1', exp: 9999999999 }))}.x`
+  );
+const listOf = (items) => ({ data: { items, page: 1, limit: 12, total: 30, totalPages: 3 } });
+const confirmMint = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: 'Mint' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm mint' }));
+};
 
 const nft = { _id: '1', name: 'Meranti', description: 'Pohon', attributes: [], minted: false, uploadedBy: 'u1' };
 
@@ -27,13 +38,16 @@ beforeEach(() => {
 
 test('uploader bisa mint dan melihat hash transaksi', async () => {
   loginAs('Subscriber');
-  api.post.mockResolvedValue({
-    data: { nftRecord: { ...nft, minted: true, mintTxHash: '0x1234567890abcdef1234' } },
-  });
+  mintNft.mockResolvedValue('0x1234567890abcdef1234');
+  api.get.mockImplementation(async (url) =>
+    url === '/api/nfts'
+      ? listOf([nft])
+      : { data: { ...nft, minted: true, owner: '0xA1', mintTxHash: '0x1234567890abcdef1234' } }
+  );
   renderGallery();
-  fireEvent.click(await screen.findByRole('button', { name: 'Mint' }));
+  await confirmMint();
   expect(await screen.findByText(/0x1234567890abcdef/)).toBeInTheDocument();
-  expect(api.post).toHaveBeenCalledWith('/api/nfts/1/mint');
+  expect(mintNft).toHaveBeenCalledWith({ nftId: '1', royaltyBps: 0, walletAddress: '0xA1' });
   expect(screen.getByText('Minted')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Mint' })).not.toBeInTheDocument();
 });
@@ -50,10 +64,11 @@ test.each([
   expect(screen.queryByText('Edit')).not.toBeInTheDocument();
 });
 
-test('SuperAdmin bisa mengurus NFT milik orang lain', async () => {
+test('SuperAdmin bisa mengedit NFT milik orang lain, tetapi tidak mint', async () => {
   loginAs('SuperAdmin', 'admin');
   renderGallery();
-  expect(await screen.findByRole('button', { name: 'Mint' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Mint' })).not.toBeInTheDocument();
 });
 
 test('pindah halaman dan ganti urutan meminta data baru', async () => {
@@ -100,12 +115,13 @@ test('saat pindah halaman, item lama hilang dan jawaban yang terlambat diabaikan
 test('mint yang selesai saat halaman lain dimuat tidak merusak galeri', async () => {
   loginAs('Subscriber');
   let finishMint;
-  api.post.mockReturnValue(new Promise((resolve) => (finishMint = resolve)));
+  mintNft.mockReturnValue(new Promise((resolve) => (finishMint = resolve)));
   renderGallery();
-  fireEvent.click(await screen.findByRole('button', { name: 'Mint' }));
+  await confirmMint();
+  await waitFor(() => expect(mintNft).toHaveBeenCalled());
   api.get.mockReturnValue(new Promise(() => {}));
   fireEvent.click(screen.getByText('Next'));
-  await act(async () => finishMint({ data: { nftRecord: { ...nft, minted: true, mintTxHash: '0xabc' } } }));
+  await act(async () => finishMint('0xabc'));
   expect(screen.getByRole('status')).toBeInTheDocument();
 });
 
