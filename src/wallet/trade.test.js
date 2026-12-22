@@ -503,6 +503,18 @@ describe('fulfillOrder', () => {
     expect(sent()).toEqual([]);
   });
 
+  test.each(['OrderIsCancelled', 'OrderAlreadyFilled', 'OrderPartiallyFilled', 'InvalidTime'])(
+    'order mati setelah diperiksa server (%s): pesan jelas, bukan teks revert',
+    async (errorName) => {
+      const revert = Object.assign(new Error('revert'), { cause: { data: { errorName } } });
+      session.client.simulateContract.mockRejectedValue(revert);
+      await expect(fulfill('listing')).rejects.toMatchObject({
+        code: 'ORDER_UNAVAILABLE', message: 'This order is no longer available.',
+      });
+      expect(sent()).toEqual([]);
+    }
+  );
+
   test('order yang tidak aktif atau berubah ditolak', async () => {
     await expect(fulfill('listing', { ...makeOrder('listing'), status: 'filled' })).rejects.toMatchObject({
       code: 'ORDER_UNAVAILABLE',

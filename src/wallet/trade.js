@@ -78,9 +78,21 @@ async function connectTrusted(walletAddress) {
   return { ...session, config: pinAddresses(session.config) };
 }
 
+const orderUnavailable = (cause) =>
+  new WalletError('ORDER_UNAVAILABLE', 'This order is no longer available.', { cause });
+
+// Order terisi, dibatalkan, atau kedaluwarsa di antara jawaban server dan simulasi
+const DEAD_ORDER = ['OrderIsCancelled', 'OrderAlreadyFilled', 'OrderPartiallyFilled', 'InvalidTime'];
+const isDeadOrder = (err) => {
+  for (let e = err; e; e = e.cause) if (DEAD_ORDER.includes(e.data?.errorName)) return true;
+  return false;
+};
+
 // Simulasi dulu agar kegagalan muncul sebagai pesan, bukan transaksi yang membuang gas.
 async function send({ client, wallet, address: account }, request, onSent) {
-  const { request: simulated } = await client.simulateContract({ ...request, account });
+  const { request: simulated } = await client.simulateContract({ ...request, account }).catch((err) => {
+    throw isDeadOrder(err) ? orderUnavailable(err) : err;
+  });
   const hash = await wallet.writeContract({ ...simulated, account });
   onSent?.(hash);
   let replaced = false;
@@ -316,7 +328,7 @@ export async function createOrder({ kind, nft, priceWei, feeWei, royaltyWei, dur
 export async function fulfillOrder({ orderHash, expected, walletAddress }) {
   const session = await connectTrusted(walletAddress);
   const { order } = (await api.get(`/api/orders/${orderHash}`)).data;
-  if (order.status !== 'active') throw new WalletError('ORDER_UNAVAILABLE', 'This order is no longer available.');
+  if (order.status !== 'active') throw orderUnavailable();
   assertOrderMatches(order, expected, session.config, await readRoyalty(session, expected.tokenId, expected.priceWei));
   if (order.kind === 'offer') {
     await assertNoOwnListing(session, expected.tokenId);
