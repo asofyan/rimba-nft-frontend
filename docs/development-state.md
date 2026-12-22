@@ -18,7 +18,7 @@ Snapshot date: **2026-12-22** · Node 22.23 · Vite 8.4 · Vitest 5.1 · React 1
 ## What works today (verifiable)
 
 ```bash
-npm test         # 16 tests: routes, Gallery, NFTDetail, NFTForm
+npm test         # 28 tests: routes, Gallery, NFTDetail, NFTForm
 npm run build    # production bundle in build/
 npm start        # http://localhost:3001
 ```

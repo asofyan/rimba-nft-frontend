@@ -10,7 +10,7 @@
 | HTTP | `axios` instance in `src/api.js` | Single place for base URL, token, and error extraction |
 | Session | JWT in `localStorage` under the key `token` | Payload decoded client-side; no refresh flow |
 | State | Component state only | No Redux/Zustand/React Query; every page fetches on mount |
-| Tests | Vitest 5 + Testing Library (jsdom) | 16 tests: `App` routes, `Gallery`, `NFTDetail`, `NFTForm` |
+| Tests | Vitest 5 + Testing Library (jsdom) | 28 tests: `App` routes, `Gallery`, `NFTDetail`, `NFTForm` |
 
 Dev server runs on **3001** (`vite.config.mjs` → `server.port`, `strictPort`),
 because the API owns 3000. It listens on `localhost` only unless `--host` is passed.
@@ -87,7 +87,8 @@ response 401 ──axios interceptor──► localStorage.removeItem('token')
 - Pages do not catch-and-alert; they store a message and render `<Alert>`.
 
 Every page owns its loading/error state (`useState`), which is why there is no
-global store yet — and why each list page refetches after a mutation.
+global store yet. After a mutation, `Users` refetches its list; `Gallery` and
+`NFTDetail` use the NFT returned by the mint request.
 
 ## Error and empty states
 

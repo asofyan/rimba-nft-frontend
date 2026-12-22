@@ -11,7 +11,8 @@ const PAGE_SIZE = 12;
 // Halaman dan urutan disimpan di URL supaya tombol Back dan tautan tetap benar.
 const Gallery = ({ mine = false }) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const page = Number(searchParams.get('page')) || 1;
+  const pageParam = Number(searchParams.get('page'));
+  const page = Number.isSafeInteger(pageParam) && pageParam > 0 ? pageParam : 1;
   const sort = searchParams.get('sort') || 'newest';
   const uploadedBy = mine ? getUser()?.id : undefined;
 
@@ -21,18 +22,26 @@ const Gallery = ({ mine = false }) => {
 
   useEffect(() => {
     let ignore = false; // abaikan jawaban lama bila halaman sudah berganti
+    setData(null); // jangan tampilkan item lama di bawah nomor halaman baru
     setError('');
     api
       .get('/api/nfts', { params: { page, limit: PAGE_SIZE, sort, uploadedBy } })
-      .then((res) => !ignore && setData(res.data))
+      .then((res) => {
+        if (ignore) return;
+        const lastPage = Math.max(res.data.totalPages, 1);
+        if (page > lastPage) setSearchParams({ sort, page: lastPage }, { replace: true });
+        else setData(res.data);
+      })
       .catch((err) => !ignore && setError(getErrorMessage(err, 'Failed to load NFTs')));
     return () => {
       ignore = true;
     };
+    // setSearchParams berganti setiap URL berubah; sengaja tidak dijadikan dependency
   }, [page, sort, uploadedBy]);
 
   const handleMinted = (nft) => {
-    setData((prev) => ({ ...prev, items: prev.items.map((n) => (n._id === nft._id ? nft : n)) }));
+    // prev null bila halaman lain sedang dimuat saat mint selesai
+    setData((prev) => prev && { ...prev, items: prev.items.map((n) => (n._id === nft._id ? nft : n)) });
     setMintResult({ type: 'success', text: `NFT minted! Tx: ${nft.mintTxHash.slice(0, 18)}…` });
   };
 

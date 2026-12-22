@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import api from '../api';
 import Gallery from './Gallery';
 
@@ -13,8 +13,11 @@ const loginAs = (role, id = 'u1') =>
 
 const nft = { _id: '1', name: 'Meranti', description: 'Pohon', attributes: [], minted: false, uploadedBy: 'u1' };
 
-const renderGallery = (props, url = '/nfts') =>
-  render(<MemoryRouter initialEntries={[url]}><Gallery {...props} /></MemoryRouter>);
+let router;
+const renderGallery = (props, url = '/nfts') => {
+  router = createMemoryRouter([{ path: '/nfts', element: <Gallery {...props} /> }], { initialEntries: [url] });
+  return render(<RouterProvider router={router} />);
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -70,4 +73,61 @@ test('mine hanya meminta NFT milik user yang login', async () => {
   renderGallery({ mine: true });
   expect(await screen.findByRole('heading', { name: 'My NFTs' })).toBeInTheDocument();
   expect(api.get.mock.lastCall[1].params.uploadedBy).toBe('u1');
+});
+
+const pageOf = (name, page, totalPages = 3) => ({
+  data: { items: [{ ...nft, name }], page, limit: 12, total: 30, totalPages },
+});
+
+test('saat pindah halaman, item lama hilang dan jawaban yang terlambat diabaikan', async () => {
+  const pending = {};
+  api.get.mockImplementation((_, { params }) => new Promise((resolve) => (pending[params.page] = resolve)));
+  renderGallery();
+  await act(async () => pending[1](pageOf('Satu', 1)));
+  fireEvent.click(screen.getByText('Next'));
+  expect(screen.queryByText('Satu')).not.toBeInTheDocument();
+  expect(screen.getByRole('status')).toBeInTheDocument();
+  await act(async () => pending[2](pageOf('Dua', 2)));
+  fireEvent.click(screen.getByText('Next'));
+  const late = pending[3];
+  await act(async () => router.navigate(-1));
+  await act(async () => pending[2](pageOf('Dua', 2)));
+  await act(async () => late(pageOf('Tiga', 3)));
+  expect(screen.getByText('Dua')).toBeInTheDocument();
+  expect(screen.queryByText('Tiga')).not.toBeInTheDocument();
+});
+
+test('mint yang selesai saat halaman lain dimuat tidak merusak galeri', async () => {
+  loginAs('Subscriber');
+  let finishMint;
+  api.post.mockReturnValue(new Promise((resolve) => (finishMint = resolve)));
+  renderGallery();
+  fireEvent.click(await screen.findByRole('button', { name: 'Mint' }));
+  api.get.mockReturnValue(new Promise(() => {}));
+  fireEvent.click(screen.getByText('Next'));
+  await act(async () => finishMint({ data: { nftRecord: { ...nft, minted: true, mintTxHash: '0xabc' } } }));
+  expect(screen.getByRole('status')).toBeInTheDocument();
+});
+
+test.each(['-1', '0', 'abc', '1.5'])('?page=%s dianggap halaman 1', async (page) => {
+  renderGallery({}, `/nfts?page=${page}`);
+  await screen.findByText('Meranti');
+  expect(api.get.mock.calls.map(([, { params }]) => params.page)).toEqual([1]);
+});
+
+test('halaman melewati akhir diganti ke halaman terakhir', async () => {
+  api.get.mockImplementation(async (_, { params }) =>
+    params.page > 3 ? { data: { items: [], page: params.page, limit: 12, total: 30, totalPages: 3 } } : pageOf('Akhir', 3)
+  );
+  renderGallery({}, '/nfts?page=9&sort=oldest');
+  expect(await screen.findByText('Akhir')).toBeInTheDocument();
+  expect(router.state.location.search).toBe('?sort=oldest&page=3');
+  expect(router.state.historyAction).toBe('REPLACE');
+});
+
+test('galeri kosong dengan ?page=2 kembali ke halaman 1 dan menampilkan pesan', async () => {
+  api.get.mockResolvedValue({ data: { items: [], page: 1, limit: 12, total: 0, totalPages: 0 } });
+  renderGallery({}, '/nfts?page=2');
+  expect(await screen.findByText(/No NFTs here/)).toBeInTheDocument();
+  expect(api.get.mock.lastCall[1].params.page).toBe(1);
 });

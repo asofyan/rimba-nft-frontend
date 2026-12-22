@@ -132,12 +132,12 @@ npm test
 npm run build
 ```
 
-16 tests, no backend needed (`src/api.js` is mocked):
+28 tests, no backend needed (`src/api.js` is mocked):
 
 - `src/App.test.jsx` — public gallery and item page, login required for `/nfts/mine`.
-- `src/components/Gallery.test.jsx` — minting, who sees **Mint** and **Edit**, paging, sorting.
+- `src/components/Gallery.test.jsx` — minting, who sees **Mint** and **Edit**, paging, sorting, bad page URLs.
 - `src/components/NFTDetail.test.jsx` — token data, mint failure and success, missing NFT.
-- `src/components/NFTForm.test.jsx` — loading one NFT, locked metadata after minting.
+- `src/components/NFTForm.test.jsx` — loading one NFT, failed loads, cleared fields, locked metadata after minting.
 
 ## Documentation
 

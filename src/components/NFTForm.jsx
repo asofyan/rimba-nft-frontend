@@ -15,6 +15,7 @@ const NFTForm = () => {
   const [currentImage, setCurrentImage] = useState('');
   const [minted, setMinted] = useState(false); // metadata terkunci setelah mint
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(isEdit); // edit mode: muat data dulu
   const [saving, setSaving] = useState(false);
 
@@ -38,7 +39,7 @@ const NFTForm = () => {
         setLoading(false);
       })
       .catch((err) => {
-        setError(getErrorMessage(err, 'Failed to load NFT'));
+        setLoadError(getErrorMessage(err, 'Failed to load NFT'));
         setLoading(false);
       });
   }, [id, isEdit]);
@@ -63,11 +64,12 @@ const NFTForm = () => {
     setSaving(true);
     try {
       if (isEdit) {
-        const bidPrice = form.bidPrice === '' ? undefined : Number(form.bidPrice);
+        // Field yang dikosongkan tetap dikirim supaya nilai lamanya terhapus
+        const bidPrice = form.bidPrice === '' ? null : Number(form.bidPrice);
         const metadata = {
           name: form.name,
           description: form.description,
-          ...(parsedAttributes !== undefined ? { attributes: JSON.stringify(parsedAttributes) } : {}),
+          attributes: JSON.stringify(parsedAttributes ?? []),
         };
         await api.put(`/api/nfts/${id}`, minted ? { bidPrice } : { ...metadata, bidPrice });
       } else {
@@ -96,6 +98,15 @@ const NFTForm = () => {
         <Spinner animation="border" role="status">
           <span className="visually-hidden">Loading…</span>
         </Spinner>
+      </Container>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <Container className="mt-4">
+        <Alert variant="danger">{loadError}</Alert>
+        <Link to="/nfts">Back to gallery</Link>
       </Container>
     );
   }
