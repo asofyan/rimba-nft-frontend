@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Container, Row, Col, Alert, Spinner, Badge, Table } from 'react-bootstrap';
 import api, { getErrorMessage } from '../api';
+import ActivityList from './ActivityList';
 import NFTActions from './NFTActions';
 
 const NFTDetail = () => {
@@ -44,8 +45,9 @@ const NFTDetail = () => {
 
   const chainRows = [
     ['Token ID', nft.tokenId],
-    ['Contract', nft.contractAddress],
-    ['Owner', nft.owner],
+    ['Contract', nft.contractAddress && <Link to={`/collections/${nft.contractAddress}`}>{nft.contractAddress}</Link>],
+    ['Owner', nft.owner && <Link to={`/profile/${nft.owner}`}>{nft.owner}</Link>],
+    ['Creator royalty', nft.royaltyBps != null && `${nft.royaltyBps / 100}%`],
     ['Mint transaction', nft.mintTxHash],
   ].filter(([, value]) => value);
 
@@ -101,6 +103,12 @@ const NFTDetail = () => {
           />
         </Col>
       </Row>
+      {nft.minted && (
+        <section className="mt-4">
+          <h3>Activity</h3>
+          <ActivityList nftId={nft._id} />
+        </section>
+      )}
     </Container>
   );
 };
