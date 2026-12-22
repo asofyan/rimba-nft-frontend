@@ -31,7 +31,7 @@ const NFTActions = ({ nft, onMinted, onError }) => {
     return () => controller.abort();
   }, []);
 
-  if (!canManage(nft)) return null;
+  if (nft.minted || !canManage(nft)) return null; // metadata tetap setelah mint
 
   const walletAddress = getWalletAddress();
   const royaltyBps = parseRoyalty(royalty);
@@ -83,7 +83,7 @@ const NFTActions = ({ nft, onMinted, onError }) => {
 
   return (
     <div className="mt-auto">
-      {open && !nft.minted && (
+      {open && (
         <Form onSubmit={handleMint} className="mb-2" noValidate>
           <fieldset disabled={phase !== null}>
             <WalletPicker />
@@ -118,8 +118,7 @@ const NFTActions = ({ nft, onMinted, onError }) => {
         </Form>
       )}
       <div className="d-flex gap-2">
-        {!nft.minted &&
-          !open &&
+        {!open &&
           canMint(nft) &&
           (walletAddress ? (
             <Button variant="primary" size="sm" onClick={() => setOpen(true)}>

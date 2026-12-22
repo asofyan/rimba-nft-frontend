@@ -12,7 +12,7 @@ vi.mock('../wallet/trade', () => ({ mintNft: vi.fn() }));
 
 const OWNER = '0xFFcf8FDEE72ac11b5c542428B35EEF5769C409f0';
 const nft = {
-  _id: '1', name: 'Meranti', description: 'Pohon', metadataURL: 'http://localhost/m.json', uploadedBy: 'u1',
+  _id: '1', bidPrice: 3, name: 'Meranti', description: 'Pohon', metadataURL: 'http://localhost/m.json', uploadedBy: 'u1',
   attributes: [{ trait_type: 'Luas', value: '10 Ha' }], minted: false, tokenId: null, owner: null,
   royaltyBps: null, listing: null,
 };
@@ -65,13 +65,25 @@ test('pengunjung melihat detail dan data token, termasuk token ID 0', async () =
   expect(screen.queryByText('Edit')).not.toBeInTheDocument();
 });
 
+test('panel jual beli hanya untuk NFT yang sudah di-mint; bidPrice tidak tampil', async () => {
+  const { unmount } = renderDetail();
+  await screen.findByRole('heading', { name: 'Meranti' });
+  expect(screen.queryByRole('heading', { name: 'Trade' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Bid price/)).not.toBeInTheDocument();
+  unmount();
+  current = mintedNft;
+  renderDetail();
+  expect(await screen.findByRole('heading', { name: 'Trade' })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument();
+});
+
 test('pemilik dan kontrak menjadi tautan, dan riwayat dimuat', async () => {
   current = mintedNft;
   renderDetail();
   expect(await screen.findByRole('link', { name: OWNER })).toHaveAttribute('href', `/profile/${OWNER}`);
   expect(screen.getByRole('link', { name: '0xC0' })).toHaveAttribute('href', '/collections/0xC0');
   expect(await screen.findByText('No activity yet.')).toBeInTheDocument();
-  expect(api.get.mock.lastCall[1].params.nftId).toBe('1');
+  expect(api.get).toHaveBeenCalledWith('/api/activities', expect.objectContaining({ params: expect.objectContaining({ nftId: '1' }) }));
 });
 
 test('uploader mint dari wallet-nya, lalu data token tampil setelah server menyusul', async () => {
