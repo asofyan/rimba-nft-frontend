@@ -1,11 +1,12 @@
 import React from 'react';
-import { BrowserRouter as Router, Route, Routes, Link, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, Link, Navigate, useNavigate } from 'react-router-dom';
 import { Navbar, Container, Nav, Button } from 'react-bootstrap';
 import Login from './components/Login';
 import Dashboard from './components/Dashboard';
 import Logout from './components/Logout';
 import Register from './components/Register';
 import Gallery from './components/Gallery';
+import NFTDetail from './components/NFTDetail';
 import NFTForm from './components/NFTForm';
 import PrivateRoute from './components/PrivateRoute';
 import Users from './components/Users';
@@ -23,26 +24,32 @@ const Navigation = () => {
   return (
     <Navbar bg="dark" variant="dark" expand="sm">
       <Container>
-        <Navbar.Brand as={Link} to="/dashboard">
+        <Navbar.Brand as={Link} to="/nfts">
           🌳 Rimba NFT
         </Navbar.Brand>
         <Nav className="me-auto">
+          <Nav.Link as={Link} to="/nfts">
+            Gallery
+          </Nav.Link>
           {user && (
+            <Nav.Link as={Link} to="/dashboard">
+              Dashboard
+            </Nav.Link>
+          )}
+          {canSell() && (
             <>
-              <Nav.Link as={Link} to="/nfts">
-                Gallery
+              <Nav.Link as={Link} to="/nfts/mine">
+                My NFTs
               </Nav.Link>
-              {canSell() && (
-                <Nav.Link as={Link} to="/nfts/new">
-                  Upload
-                </Nav.Link>
-              )}
-              {isSuperAdmin() && (
-                <Nav.Link as={Link} to="/users">
-                  Users
-                </Nav.Link>
-              )}
+              <Nav.Link as={Link} to="/nfts/new">
+                Upload
+              </Nav.Link>
             </>
+          )}
+          {isSuperAdmin() && (
+            <Nav.Link as={Link} to="/users">
+              Users
+            </Nav.Link>
           )}
         </Nav>
         {user ? (
@@ -76,11 +83,13 @@ const App = () => (
           </PrivateRoute>
         }
       />
+      <Route path="/nfts" element={<Gallery />} />
+      <Route path="/nfts/:id" element={<NFTDetail />} />
       <Route
-        path="/nfts"
+        path="/nfts/mine"
         element={
-          <PrivateRoute>
-            <Gallery />
+          <PrivateRoute roles={[ROLES.SUPERADMIN, ROLES.SUBSCRIBER]}>
+            <Gallery mine />
           </PrivateRoute>
         }
       />
@@ -108,7 +117,7 @@ const App = () => (
           </PrivateRoute>
         }
       />
-      <Route path="/" element={<Login />} /> {/* Default route to login */}
+      <Route path="/" element={<Navigate to="/nfts" replace />} />
     </Routes>
   </Router>
 );
