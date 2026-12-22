@@ -42,6 +42,12 @@ export const canSell = () => hasRole(ROLES.SUPERADMIN, ROLES.SUBSCRIBER);
 export const canManage = (nft) =>
   isSuperAdmin() || (hasRole(ROLES.SUBSCRIBER) && nft.uploadedBy != null && nft.uploadedBy === getUser().id);
 
+// Mint memakai wallet uploader sendiri, jadi SuperAdmin pun tidak bisa mint milik orang lain
+export const canMint = (nft) => canSell() && nft.uploadedBy != null && nft.uploadedBy === getUser().id;
+
+// Wallet yang tertaut lewat SIWE (checksum), atau null. Diperbarui lewat token baru dari signIn().
+export const getWalletAddress = () => getUser()?.walletAddress ?? null;
+
 export const logout = () => {
   localStorage.removeItem('token');
 };

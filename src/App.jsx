@@ -8,13 +8,16 @@ import Register from './components/Register';
 import Gallery from './components/Gallery';
 import NFTDetail from './components/NFTDetail';
 import NFTForm from './components/NFTForm';
+import Collection from './components/Collection';
+import Profile from './components/Profile';
 import PrivateRoute from './components/PrivateRoute';
 import Users from './components/Users';
-import { getUser, canSell, isSuperAdmin, logout, ROLES } from './auth';
+import { getUser, getWalletAddress, canSell, isSuperAdmin, logout, ROLES } from './auth';
 
 const Navigation = () => {
   const navigate = useNavigate();
   const user = getUser();
+  const walletAddress = getWalletAddress();
 
   const handleLogout = () => {
     logout();
@@ -45,6 +48,11 @@ const Navigation = () => {
                 Upload
               </Nav.Link>
             </>
+          )}
+          {walletAddress && (
+            <Nav.Link as={Link} to={`/profile/${walletAddress}`}>
+              Profile
+            </Nav.Link>
           )}
           {isSuperAdmin() && (
             <Nav.Link as={Link} to="/users">
@@ -85,6 +93,8 @@ const App = () => (
       />
       <Route path="/nfts" element={<Gallery />} />
       <Route path="/nfts/:id" element={<NFTDetail />} />
+      <Route path="/collections/:address" element={<Collection />} />
+      <Route path="/profile/:address" element={<Profile />} />
       <Route
         path="/nfts/mine"
         element={
