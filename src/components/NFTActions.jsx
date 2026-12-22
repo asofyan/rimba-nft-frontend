@@ -67,7 +67,12 @@ const NFTActions = ({ nft, onMinted, onError }) => {
     const result = await pollUntil(
       async () => {
         const { data } = await api.get(`/api/nfts/${nft._id}`);
-        if (data.minted) return data.owner ? { minted: data } : null;
+        if (data.minted) {
+          // Indexer menulis pemilik, lalu riwayat; tunggu keduanya supaya riwayat tidak tampil kosong
+          const params = { nftId: nft._id, type: 'mint', limit: 1 };
+          const recorded = data.owner && (await api.get('/api/activities', { params })).data.items.length > 0;
+          return recorded ? { minted: data } : null;
+        }
         const { transactionFailed } = await import('../wallet/wallet');
         return (await transactionFailed(hash)) ? { failed: true } : null;
       },

@@ -23,6 +23,8 @@ const mintedNft = {
 };
 
 let current; // jawaban GET /api/nfts/1
+let history; // riwayat; null = satu baris mint begitu NFT-nya di-mint
+const mintRow = { _id: 'a1', type: 'mint', tokenId: '0', from: null, to: OWNER, priceWei: null, txHash: '0xabc1234567', timestamp: '2026-01-01' };
 const nftRequests = () => api.get.mock.calls.filter(([url]) => url === '/api/nfts/1').length;
 
 const loginAs = (claims) =>
@@ -52,9 +54,13 @@ beforeEach(() => {
   sessionStorage.clear();
   current = nft;
   transactionFailed.mockRejectedValue(new Error('belum masuk blok'));
-  api.get.mockImplementation(async (url) => ({
-    data: url === '/api/nfts/1' ? current : { items: [], page: 1, limit: 10, total: 0, totalPages: 0 },
-  }));
+  history = null;
+  const answer = (url) => {
+    if (url === '/api/nfts/1') return current;
+    const items = url === '/api/activities' ? (history ?? (current.owner ? [mintRow] : [])) : [];
+    return { items, page: 1, limit: 10, total: items.length, totalPages: items.length };
+  };
+  api.get.mockImplementation(async (url) => ({ data: answer(url) }));
 });
 afterEach(() => vi.useRealTimers());
 
@@ -83,6 +89,7 @@ test('panel jual beli hanya untuk NFT yang sudah di-mint; bidPrice tidak tampil'
 
 test('pemilik dan kontrak menjadi tautan, dan riwayat dimuat', async () => {
   current = mintedNft;
+  history = [];
   renderDetail();
   expect(await screen.findByRole('link', { name: OWNER })).toHaveAttribute('href', `/profile/${OWNER}`);
   expect(screen.getByRole('link', { name: '0xC0' })).toHaveAttribute('href', '/collections/0xC0');
@@ -109,6 +116,24 @@ test('uploader mint dari wallet-nya, lalu data token tampil setelah server menyu
   await act(() => vi.advanceTimersByTimeAsync(2000));
   expect(await screen.findByText('0xabc')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Mint' })).not.toBeInTheDocument();
+});
+
+test('mint selesai setelah riwayatnya tercatat, jadi riwayat tidak tampil kosong', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  loginAs();
+  mintNft.mockResolvedValue('0xabc');
+  renderDetail();
+  await openMint();
+  confirmMint();
+  await screen.findByRole('button', { name: 'Finishing mint…' });
+  current = mintedNft;
+  history = []; // indexer menulis pemilik sedikit lebih dulu daripada riwayat
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  expect(screen.queryByText('No activity yet.')).not.toBeInTheDocument();
+  history = null;
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  expect(await screen.findByRole('row', { name: /^Mint —/ })).toBeInTheDocument();
+  expect(screen.queryByText('No activity yet.')).not.toBeInTheDocument();
 });
 
 test('user menolak: pesan jelas dan boleh mencoba lagi', async () => {

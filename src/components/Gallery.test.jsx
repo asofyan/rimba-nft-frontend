@@ -50,7 +50,7 @@ test('uploader bisa mint dan melihat hash transaksi', async () => {
   loginAs('Subscriber');
   mintNft.mockResolvedValue('0x1234567890abcdef1234');
   mockGet(async (url) =>
-    url === '/api/nfts'
+    url === '/api/nfts' || url === '/api/activities'
       ? listOf([nft])
       : { data: { ...nft, minted: true, owner: '0xA1', mintTxHash: '0x1234567890abcdef1234' } }
   );
