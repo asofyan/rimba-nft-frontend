@@ -1,6 +1,6 @@
 # Development State
 
-Snapshot date: **2026-12-22** · Node 22.23 · Vite 8.4 · Vitest 5.1 · React 19.3 · React Router 7.18
+Snapshot date: **2026-12-22** · Node 22.23 · Vite 8.4 · Vitest 5.1 · React 19.3 · React Router 7.18 · viem 2.58
 
 ## Phases
 
@@ -12,22 +12,19 @@ Snapshot date: **2026-12-22** · Node 22.23 · Vite 8.4 · Vitest 5.1 · React 1
 | 3 | Gallery + mint action, NFT create/edit form | ✅ done |
 | 4 | Central axios layer (`src/api.js`), friendly error messages, smoke test | ✅ done |
 | 5 | 3-tier roles in UI (`hasRole`/`canSell`/`isSuperAdmin`), Users page with user status | ✅ done |
-| 6 | Marketplace UI: bid, buy, transfer | 📋 planned |
+| 6 | Marketplace UI: Stage 3 (wallet sign-in, self-mint, item, collection and profile pages), Stage 4 (list, buy, cancel), Stage 5 (search, filters, WETH offers) | ✅ done |
 | 7 | Stack upgrade: CRA → Vite 8 + Vitest 5, React 19, React Router 7 | ✅ done |
 
 ## What works today (verifiable)
 
 ```bash
-npm test         # 28 tests: routes, Gallery, NFTDetail, NFTForm
+npm test         # 329 tests, no backend needed
 npm run build    # production bundle in build/
 npm start        # http://localhost:3001
+npm run e2e      # browser scenarios for Stages 3-5, starts its own stack
 ```
 
-Manual check that requires a running backend: login as `admin`, open Gallery →
-"Upload NFT" appears, mint an asset, dashboard shows the ETH balance.
-
-Last verified end to end in Chrome on 2026-12-22: register, login, upload, mint,
-edit, and users, with no console errors.
+Manual check: [Try it with MetaMask](../README.md#try-it-with-metamask) in the root README.
 
 ## Known gaps / backlog
 
@@ -35,16 +32,57 @@ edit, and users, with no console errors.
 |---|---|---|---|
 | 1 | ~~No Users page~~ | resolved: `src/components/Users.jsx` + `GET /api/users/status` | — |
 | 2 | ~~Role gate only in the backend~~ | resolved: `PrivateRoute roles={[...]}` redirects to `/dashboard` | — |
-| 3 | No bid/buy/transfer UI | Store cannot trade | Blocked by backend contract work (Phase 6) |
-| 5 | No search | Finding an item means paging through the gallery | Filters once the API supports them |
+| 3 | ~~No bid/buy UI~~ | resolved: `TradePanel.jsx`, `src/wallet/trade.js` | — |
+| 5 | ~~No search~~ | resolved: `Filters.jsx` | — |
 | 6 | Token expiry mid-session is abrupt | User is redirected to `/login` and loses context | Interceptor message or refresh token |
 | 7 | No error boundary | A render error blanks the page | Class component boundary around routes |
 | 8 | ~~CRA is unmaintained~~ | resolved: migrated to Vite 8 (Phase 7) | — |
-| 9 | Few per-page tests | Login, Register, Dashboard and Users have no tests of their own | Testing Library cases per component with mocked `axios` |
+| 9 | Few per-page tests | Register, Dashboard and Users have no tests of their own | Testing Library cases per component with mocked `axios` |
+| 10 | No external security audit | Unknown bugs could cost users money | Audit **before** any mainnet use |
+| 11 | No recorded test with a real wallet or a public chain | `npm run e2e` uses its own test wallet on chain 1337 | Manual MetaMask run, then Base Sepolia |
+| 12 | No transfer or WETH unwrap UI | Sellers who accept an offer receive WETH and must unwrap it elsewhere | Two more wallet actions |
+| 13 | A `403 Invalid token` is not handled | After `JWT_SECRET` changes, pages show an error until the user logs out | Treat it like `401` in `src/api.js` |
+| 14 | Order reasons `RECHECKING` and `SIGNATURE_INVALID` have no text | The item page gives no reason, the profile shows the code | Add them to `REASONS` in both components |
+| 15 | When the API refuses an order, only the first blocking order is offered for cancelling | The user may need several rounds | Use `orderHashes` from the response |
+| 16 | The collection page includes uploads that are not minted | More cards than the "Items" number | Contract filter in the API, or `minted=true` |
+| 17 | The item page shows at most 50 offers | Lower offers are hidden | Paging in `OfferList` |
 
 ## Decision log
 
 Newest first.
+
+**2026-12-22 — Browser scenarios run against a real stack.**
+`npm run e2e` starts its own MongoDB, chain, backend and website, and checks balances and owners on
+chain, not only on the page. Mocked tests cannot notice when real backend answers differ from the
+mocks, such as its backdated `startTime`. It uses a copy of the backend, so real data is never touched.
+
+**2026-12-22 — Orders that can revive must be cancelled first.**
+Moving an NFT, or removing an approval, makes an order inactive but does not cancel its signature. A
+later approval or more WETH would revive it at the old price. The app checks before asking for any
+approval, because an approval alone is enough to revive an order.
+
+**2026-12-22 — The fee address and collection are pinned at build time.**
+The API supplies both, so a hacked API could send the fee or the approval elsewhere. The pins are
+optional on chain 1337, where addresses belong to a local deploy, and required everywhere else.
+
+**2026-12-22 — The app checks every order itself.**
+The backend builds orders, but the user signs them. `assertOrderMatches()` compares each part with the
+screen and the chain, and the EIP-712 types are fixed in the code. The cost is that a change to the order
+format needs a change in both repositories.
+
+**2026-12-22 — A pending mint is kept in `sessionStorage`.**
+Without it, a reload during a slow mint offered **Mint** again and could create two tokens.
+
+**2026-12-22 — Gallery filters live in the URL.**
+Same reason as page and sort in Stage 2. Prices in the URL are in ETH, and are converted to wei for the API.
+
+**2026-12-22 — viem directly, loaded on demand.**
+Visitors who only browse do not download it. The app needs few contract calls, so a wallet UI kit was
+not added; EIP-6963 covers choosing between installed wallets.
+
+**2026-12-22 — Users mint from their own wallet; `bidPrice` left the UI.**
+Custodial minting is gone from the backend, so only the uploader can mint, not a SuperAdmin. The price
+of an NFT is now its signed listing. The API still accepts `bidPrice`, but the app neither shows nor sends it.
 
 **2026-12-22 — Stage 2: public gallery, item page, My NFTs.**
 `/` opens the gallery, so visitors see items before they log in. Page and sort live in

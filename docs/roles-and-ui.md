@@ -10,16 +10,21 @@ but still receives `403` from the backend. Authoritative matrix:
 | Role | Source | Meaning |
 |---|---|---|
 | `SuperAdmin` | seeded (`admin`) | Operator: user administration + everything a seller can do |
-| `Subscriber` | seeded (`admin1`…`admin5`) | Seller/member: list assets and mint |
-| `Client` | `POST /register` | Read-only participant |
+| `Subscriber` | seeded (`admin1`…`admin5`), or the first wallet sign-in | Creator: uploads assets and mints them |
+| `Client` | `POST /register` | Browses, and trades after linking a wallet. Cannot upload or mint |
 
 Implemented in `src/auth.js`: `hasRole(...roles)`, `isSuperAdmin()`,
-`canSell()` (= SuperAdmin or Subscriber). Nothing compares raw role strings at
-call sites anymore.
+`canSell()` (= SuperAdmin or Subscriber, may upload), `canManage(nft)` (edit: SuperAdmin, or
+the Subscriber who uploaded it) and `canMint(nft)` (the uploader only). Nothing compares
+raw role strings at call sites anymore.
+
+Trading does not depend on the role. It needs a **linked wallet** (`getWalletAddress()`), and
+what the user can do then depends on who owns the NFT.
 
 ## What each role sees
 
-Visitors without a login see the gallery and item pages only.
+Visitors without a login see the gallery, item, collection and profile pages, including prices,
+offers and activity, but no trade buttons.
 
 | Surface | Client | Subscriber | SuperAdmin |
 |---|---|---|---|
@@ -30,22 +35,37 @@ Visitors without a login see the gallery and item pages only.
 | Dashboard: gallery card | ✅ | ✅ | ✅ |
 | Dashboard: upload card | ❌ | ✅ | ✅ |
 | Navbar: My NFTs | ❌ | ✅ | ✅ |
-| Mint and Edit buttons | ❌ | own uploads | ✅ |
+| Navbar: Profile | linked wallet | linked wallet | linked wallet |
+| Dashboard: link a wallet | until linked | until linked | until linked |
+| Mint button (before minting) | ❌ | own uploads | own uploads |
+| Edit button (before minting) | ❌ | own uploads | ✅ |
 | `/nfts/new`, `/nfts/:id/edit` | ❌ (redirect to `/dashboard`) | ✅ | ✅ |
 | `/users` (status table) | ❌ (redirect) | ❌ (redirect) | ✅ |
 
-Verified in a browser: SuperAdmin sees Gallery/Upload/Users; Subscriber sees
-Gallery/Upload and is redirected away from `/users`.
+Trading on the item page of a minted NFT, for every role:
+
+| State | Sees |
+|---|---|
+| Not logged in | "Log in to buy, sell or make an offer" |
+| Logged in, no wallet | "Link a wallet to buy, sell or make an offer" |
+| Linked wallet, owns the NFT | List for sale, Accept on offers |
+| Linked wallet, does not own it | Buy now (when listed), Make offer |
+| Has an own order for the NFT | Cancel, as long as the order could still be executed |
+
+A minting user without a wallet sees **Link a wallet to mint**, which opens the dashboard. On a profile
+page, only the wallet's own user sees **Cancel**.
 
 ## Where the UI is gated
 
 | Concern | File | Mechanism |
 |---|---|---|
 | Role helpers | `src/auth.js` | `getUser()` decodes the JWT; `hasRole(...)`, `isSuperAdmin()`, `canSell()` derive booleans |
-| Navigation | `src/App.jsx` | `canSell()` → Upload link; `isSuperAdmin()` → Users link |
+| Navigation | `src/App.jsx` | `canSell()` → My NFTs and Upload links; `getWalletAddress()` → Profile link; `isSuperAdmin()` → Users link |
 | Route guard | `src/components/PrivateRoute.jsx` | `roles` prop; wrong role → `<Navigate to="/dashboard" />` instead of a 403 screen |
-| Mint and Edit buttons | `src/components/NFTActions.jsx` | rendered only when `canManage(nft)` |
-| Dashboard shortcuts | `src/components/Dashboard.jsx` | upload/admin card rendered only when `canSell()` |
+| Mint and Edit buttons | `src/components/NFTActions.jsx` | hidden once minted; Edit needs `canManage(nft)`, Mint also `canMint(nft)` |
+| Trade buttons | `src/components/TradePanel.jsx` | linked wallet compared with `nft.owner` and the order's maker |
+| Cancel on a profile | `src/components/OrderList.jsx` | linked wallet equals the profile address |
+| Dashboard shortcuts | `src/components/Dashboard.jsx` | upload card rendered only when `canSell()`; `WalletLink` only without a linked wallet |
 
 Design rules that keep this predictable:
 
@@ -66,4 +86,5 @@ Design rules that keep this predictable:
 | Navbar shows Upload for a Client | Token issued before the role migration, or localStorage edited — re-login |
 | User page accessible but every call 403s | UI gate missing; the API is still authoritative (add the gate) |
 | Buttons disappear after deploy | Role renamed on the server but the frontend still compares the old string — update `auth.js` |
-| Mint visible but fails | Backend contract not deployed (`CONTRACT_ADDRESS`) — not a role problem |
+| SuperAdmin sees Edit but no Mint | Only the uploader can mint, from their own linked wallet |
+| Trade buttons fail with "Switch your wallet to 0x…" | The wallet's active account is not the linked one — not a role problem |
