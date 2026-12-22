@@ -36,7 +36,8 @@ async function installWallet(page, { privateKey, rpcUrl, chainId = 1337, startCh
   await page.exposeFunction('__walletRequest', async ({ method, params = [] }) => {
     state.log.push(method);
     try {
-      if (needsApproval.has(method) && state.rejectNext) {
+      // rejectNext: true untuk permintaan berikutnya, atau nama method yang ditolak
+      if (needsApproval.has(method) && (state.rejectNext === true || state.rejectNext === method)) {
         state.rejectNext = false;
         throw fail(4001, 'User rejected the request.');
       }

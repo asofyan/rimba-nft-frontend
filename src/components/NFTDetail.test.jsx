@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import api from '../api';
 import { mintNft } from '../wallet/trade';
+import { transactionFailed } from '../wallet/wallet';
 import NFTDetail from './NFTDetail';
 
 vi.mock('../api', () => ({
@@ -9,10 +10,11 @@ vi.mock('../api', () => ({
   getErrorMessage: (err, fallback) => err.message || fallback,
 }));
 vi.mock('../wallet/trade', () => ({ mintNft: vi.fn() }));
+vi.mock('../wallet/wallet', () => ({ transactionFailed: vi.fn() }));
 
 const OWNER = '0xFFcf8FDEE72ac11b5c542428B35EEF5769C409f0';
 const nft = {
-  _id: '1', name: 'Meranti', description: 'Pohon', metadataURL: 'http://localhost/m.json', uploadedBy: 'u1',
+  _id: '1', bidPrice: 3, name: 'Meranti', description: 'Pohon', metadataURL: 'http://localhost/m.json', uploadedBy: 'u1',
   attributes: [{ trait_type: 'Luas', value: '10 Ha' }], minted: false, tokenId: null, owner: null,
   royaltyBps: null, listing: null,
 };
@@ -47,7 +49,9 @@ const confirmMint = () => fireEvent.click(screen.getByRole('button', { name: 'Co
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
+  sessionStorage.clear();
   current = nft;
+  transactionFailed.mockRejectedValue(new Error('belum masuk blok'));
   api.get.mockImplementation(async (url) => ({
     data: url === '/api/nfts/1' ? current : { items: [], page: 1, limit: 10, total: 0, totalPages: 0 },
   }));
@@ -65,13 +69,25 @@ test('pengunjung melihat detail dan data token, termasuk token ID 0', async () =
   expect(screen.queryByText('Edit')).not.toBeInTheDocument();
 });
 
+test('panel jual beli hanya untuk NFT yang sudah di-mint; bidPrice tidak tampil', async () => {
+  const { unmount } = renderDetail();
+  await screen.findByRole('heading', { name: 'Meranti' });
+  expect(screen.queryByRole('heading', { name: 'Trade' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Bid price/)).not.toBeInTheDocument();
+  unmount();
+  current = mintedNft;
+  renderDetail();
+  expect(await screen.findByRole('heading', { name: 'Trade' })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument();
+});
+
 test('pemilik dan kontrak menjadi tautan, dan riwayat dimuat', async () => {
   current = mintedNft;
   renderDetail();
   expect(await screen.findByRole('link', { name: OWNER })).toHaveAttribute('href', `/profile/${OWNER}`);
   expect(screen.getByRole('link', { name: '0xC0' })).toHaveAttribute('href', '/collections/0xC0');
   expect(await screen.findByText('No activity yet.')).toBeInTheDocument();
-  expect(api.get.mock.lastCall[1].params.nftId).toBe('1');
+  expect(api.get).toHaveBeenCalledWith('/api/activities', expect.objectContaining({ params: expect.objectContaining({ nftId: '1' }) }));
 });
 
 test('uploader mint dari wallet-nya, lalu data token tampil setelah server menyusul', async () => {
@@ -82,7 +98,9 @@ test('uploader mint dari wallet-nya, lalu data token tampil setelah server menyu
   await openMint('2.5');
   confirmMint();
   expect(await screen.findByRole('button', { name: 'Finishing mint…' })).toBeDisabled();
-  expect(mintNft).toHaveBeenCalledWith({ nftId: '1', royaltyBps: 250, walletAddress: OWNER });
+  expect(mintNft).toHaveBeenCalledWith({
+    nftId: '1', royaltyBps: 250, walletAddress: OWNER, onSent: expect.any(Function),
+  });
   // `minted` ditulis sedikit lebih dulu daripada pemilik
   current = { ...mintedNft, owner: null };
   await act(() => vi.advanceTimersByTimeAsync(2000));
@@ -159,6 +177,80 @@ test.each([
   expect(await screen.findByRole('link', { name: OWNER })).toBeInTheDocument();
   expect(screen.queryByText(/still being processed/)).not.toBeInTheDocument();
   expect(mintNft).toHaveBeenCalledTimes(1);
+});
+
+describe('mint yang tertunda saat halaman dimuat ulang', () => {
+  // Transaksi terkirim, lalu halaman ditutup sebelum masuk blok
+  const mintThenReload = async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    loginAs();
+    mintNft.mockImplementation(({ onSent }) => {
+      onSent('0xabc');
+      return new Promise(() => {});
+    });
+    const { unmount } = renderDetail();
+    await openMint();
+    confirmMint();
+    await waitFor(() => expect(mintNft).toHaveBeenCalled());
+    unmount();
+    return renderDetail();
+  };
+
+  test('tidak menawarkan mint lagi, dan selesai sendiri setelah server menyusul', async () => {
+    const { unmount } = await mintThenReload();
+    expect(await screen.findByRole('button', { name: 'Finishing mint…' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Mint' })).not.toBeInTheDocument();
+    current = mintedNft;
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(await screen.findByRole('link', { name: OWNER })).toBeInTheDocument();
+    expect(mintNft).toHaveBeenCalledTimes(1);
+    // Chain lokal di-reset: catatan lama tidak boleh menahan mint baru
+    unmount();
+    current = nft;
+    renderDetail();
+    expect(await screen.findByRole('button', { name: 'Mint' })).toBeInTheDocument();
+  });
+
+  test('catatan dihapus walau NFT sudah di-mint saat halaman dibuka', async () => {
+    sessionStorage.setItem('mint:1', '0xabc');
+    loginAs();
+    current = mintedNft;
+    renderDetail();
+    await screen.findByRole('link', { name: OWNER });
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  test('transaksi gagal di chain: pesan jelas dan boleh mint lagi', async () => {
+    transactionFailed.mockResolvedValue(true);
+    await mintThenReload();
+    expect(await screen.findByText(/Transaction failed.*0xabc/)).toBeInTheDocument();
+    expect(transactionFailed).toHaveBeenCalledWith('0xabc');
+    expect(screen.getByRole('button', { name: 'Confirm mint' })).toBeEnabled();
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  test('transaksi hilang: user bisa mulai lagi setelah batas waktu', async () => {
+    await mintThenReload();
+    await screen.findByRole('button', { name: 'Finishing mint…' });
+    await act(() => vi.advanceTimersByTimeAsync(62000));
+    fireEvent.click(screen.getByRole('button', { name: 'It failed in my wallet, start over' }));
+    expect(screen.getByRole('button', { name: 'Confirm mint' })).toBeEnabled();
+    expect(screen.queryByText(/still being processed/)).not.toBeInTheDocument();
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  test('mint yang gagal setelah terkirim tidak diingat', async () => {
+    loginAs();
+    mintNft.mockImplementation(async ({ onSent }) => {
+      onSent('0xabc');
+      throw Object.assign(new Error('Transaction reverted: 0xabc'), { code: 'TX_REVERTED' });
+    });
+    renderDetail();
+    await openMint();
+    confirmMint();
+    expect(await screen.findByText(/Transaction reverted/)).toBeInTheDocument();
+    expect(sessionStorage).toHaveLength(0);
+  });
 });
 
 test('meninggalkan halaman menghentikan pemeriksaan', async () => {

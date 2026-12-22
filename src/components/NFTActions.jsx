@@ -15,6 +15,14 @@ const parseRoyalty = (text) => {
   return bps <= 1000 ? bps : null;
 };
 
+// Mint yang sudah terkirim diingat sampai selesai, supaya muat ulang tidak menawarkan mint kedua.
+const pendingMint = {
+  key: (nftId) => `mint:${nftId}`,
+  get: (nftId) => sessionStorage.getItem(pendingMint.key(nftId)),
+  set: (nftId, hash) => sessionStorage.setItem(pendingMint.key(nftId), hash),
+  clear: (nftId) => sessionStorage.removeItem(pendingMint.key(nftId)),
+};
+
 const LABELS = { wallet: 'Confirm in your wallet…', syncing: 'Finishing mint…' };
 
 // Mint hanya untuk uploader, dari wallet-nya sendiri; Edit untuk uploader atau SuperAdmin.
@@ -28,36 +36,56 @@ const NFTActions = ({ nft, onMinted, onError }) => {
   useEffect(() => {
     const controller = new AbortController();
     unmounted.current = controller.signal;
+    const hash = pendingMint.get(nft._id);
+    if (hash && !nft.minted && canMint(nft)) {
+      setOpen(true);
+      waitForServer(hash);
+    }
     return () => controller.abort();
+    // Hanya saat komponen muncul; tiap NFT memakai komponennya sendiri
   }, []);
 
-  if (!canManage(nft)) return null;
+  useEffect(() => {
+    if (nft.minted) pendingMint.clear(nft._id);
+  }, [nft._id, nft.minted]);
 
   const walletAddress = getWalletAddress();
   const royaltyBps = parseRoyalty(royalty);
   const pendingMessage = (hash) => `Your mint is still being processed. Do not mint again. Transaction: ${hash}`;
 
-  const waitForServer = async (hash) => {
+  const startOver = () => {
+    pendingMint.clear(nft._id);
+    setPhase(null);
+  };
+
+  // Deklarasi `function` supaya bisa dipanggil dari effect di atas
+  async function waitForServer(hash) {
     const signal = unmounted.current;
+    pendingMint.set(nft._id, hash); // bisa berbeda dari yang tersimpan bila dipercepat di wallet
     setTxHash(hash);
     setPhase('syncing');
-    const minted = await pollUntil(
+    const result = await pollUntil(
       async () => {
         const { data } = await api.get(`/api/nfts/${nft._id}`);
-        return data.minted && data.owner ? data : null;
+        if (data.minted) return data.owner ? { minted: data } : null;
+        const { transactionFailed } = await import('../wallet/wallet');
+        return (await transactionFailed(hash)) ? { failed: true } : null;
       },
       { signal }
     );
     if (signal.aborted) return;
-    if (minted) {
+    if (result?.failed) {
+      startOver();
+      onError(`Transaction failed. You can mint again. Transaction: ${hash}`);
+    } else if (result) {
       setPhase(null);
       setOpen(false);
-      onMinted(minted);
+      onMinted(result.minted);
     } else {
       setPhase('late');
       onError(pendingMessage(hash));
     }
-  };
+  }
 
   const handleMint = async (e) => {
     e.preventDefault();
@@ -67,8 +95,14 @@ const NFTActions = ({ nft, onMinted, onError }) => {
     let hash;
     try {
       const { mintNft } = await import('../wallet/trade');
-      hash = await mintNft({ nftId: nft._id, royaltyBps, walletAddress });
+      hash = await mintNft({
+        nftId: nft._id,
+        royaltyBps,
+        walletAddress,
+        onSent: (sent) => pendingMint.set(nft._id, sent),
+      });
     } catch (err) {
+      if (err.code !== 'TX_PENDING') pendingMint.clear(nft._id);
       if (signal.aborted) return;
       if (err.code !== 'TX_PENDING') {
         setPhase(null);
@@ -81,9 +115,11 @@ const NFTActions = ({ nft, onMinted, onError }) => {
     if (!signal.aborted) await waitForServer(hash);
   };
 
+  if (nft.minted || !canManage(nft)) return null; // metadata tetap setelah mint
+
   return (
     <div className="mt-auto">
-      {open && !nft.minted && (
+      {open && (
         <Form onSubmit={handleMint} className="mb-2" noValidate>
           <fieldset disabled={phase !== null}>
             <WalletPicker />
@@ -102,9 +138,22 @@ const NFTActions = ({ nft, onMinted, onError }) => {
             </Form.Group>
           </fieldset>
           {phase === 'late' ? (
-            <Button size="sm" onClick={() => waitForServer(txHash)}>
-              Check again
-            </Button>
+            <div className="d-flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => waitForServer(txHash)}>
+                Check again
+              </Button>
+              {/* Transaksi yang dibatalkan atau hilang tidak pernah punya receipt */}
+              <Button
+                variant="outline-secondary"
+                size="sm"
+                onClick={() => {
+                  startOver();
+                  onError('');
+                }}
+              >
+                It failed in my wallet, start over
+              </Button>
+            </div>
           ) : (
             <div className="d-flex gap-2">
               <Button type="submit" size="sm" disabled={phase !== null || royaltyBps === null}>
@@ -118,8 +167,7 @@ const NFTActions = ({ nft, onMinted, onError }) => {
         </Form>
       )}
       <div className="d-flex gap-2">
-        {!nft.minted &&
-          !open &&
+        {!open &&
           canMint(nft) &&
           (walletAddress ? (
             <Button variant="primary" size="sm" onClick={() => setOpen(true)}>

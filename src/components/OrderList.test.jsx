@@ -80,6 +80,8 @@ test.each([
   ['TOKEN_MISSING', /does not exist/],
   ['ALREADY_OWNER', /already owns/],
   ['INSUFFICIENT_WETH', /WETH/],
+  ['RECHECKING', 'Being re-checked on chain. This usually takes a few seconds.'],
+  ['SIGNATURE_INVALID', 'The wallet no longer accepts this signature.'],
   ['SOMETHING_NEW', /SOMETHING_NEW/],
 ])('order inactive menjelaskan %s dan bahwa order bisa aktif lagi', async (reason, text) => {
   mockOrders({ ...order, status: 'inactive', reason });
@@ -87,6 +89,29 @@ test.each([
   const row = (await screen.findByText('Inactive')).closest('tr');
   expect(within(row).getByText(text)).toBeInTheDocument();
   expect(within(row).getByText(/become active again/)).toBeInTheDocument();
+});
+
+test('TOKEN_REUSED: pemilik melihat penjelasan dan tombol batal sampai dibatalkan; orang lain tidak', async () => {
+  mockOrders({ ...order, status: 'cancelled', reason: 'TOKEN_REUSED' });
+  cancelOrder.mockResolvedValue('0xhash');
+  const { unmount } = renderList();
+  expect(await screen.findByText(/can still be executed on chain/)).toBeInTheDocument();
+  await act(async () => fireEvent.click(cancelButton()));
+  expect(cancelButton()).not.toBeInTheDocument();
+  expect(screen.queryByText(/can still be executed/)).not.toBeInTheDocument();
+  unmount();
+  loginAs(other);
+  renderList();
+  await screen.findByText('Cancelled');
+  expect(cancelButton()).not.toBeInTheDocument();
+  expect(screen.queryByText(/can still be executed/)).not.toBeInTheDocument();
+});
+
+test('stillExecutable dari server mengalahkan reason', async () => {
+  mockOrders({ ...order, status: 'cancelled', reason: 'TOKEN_REUSED', stillExecutable: false });
+  renderList();
+  await screen.findByText('Cancelled');
+  expect(cancelButton()).not.toBeInTheDocument();
 });
 
 test.each([

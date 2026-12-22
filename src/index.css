@@ -391,8 +391,12 @@ h1, h2 {
   }
 }
 
-/* Tabel menjadi baris bertumpuk di ponsel; tiap <td> butuh data-label */
-@media (max-width: 575.98px) {
+/* Tabel menjadi baris bertumpuk bila tempatnya sempit; pakai <Table responsive>, tiap <td> butuh data-label */
+.table-responsive:has(> .table-stack) {
+  container-type: inline-size;
+}
+
+@container (max-width: 36rem) {
   .table-stack thead {
     position: absolute;
     width: 1px;

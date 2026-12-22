@@ -1,15 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Container, Row, Col, Alert, Spinner, Badge, Table } from 'react-bootstrap';
+import { Container, Alert, Badge, Table } from 'react-bootstrap';
 import api, { getErrorMessage } from '../api';
 import ActivityList from './ActivityList';
 import NFTActions from './NFTActions';
+import NFTImage from './NFTImage';
+import TradePanel from './TradePanel';
 
 const NFTDetail = () => {
   const { id } = useParams();
   const [nft, setNft] = useState(null);
   const [error, setError] = useState('');
   const [mintError, setMintError] = useState('');
+  const [changes, setChanges] = useState(0); // memuat ulang riwayat setelah transaksi
 
   useEffect(() => {
     let ignore = false;
@@ -35,10 +38,16 @@ const NFTDetail = () => {
 
   if (!nft) {
     return (
-      <Container className="mt-4 text-center">
-        <Spinner animation="border" role="status">
+      <Container className="mt-4">
+        <div className="item" role="status">
           <span className="visually-hidden">Loading…</span>
-        </Spinner>
+          <div className="media-frame skeleton" />
+          <div>
+            <span className="skeleton mb-3" style={{ width: '60%', height: '2.5rem' }} />
+            <span className="skeleton mb-3" style={{ width: '90%', height: '1.25rem' }} />
+            <span className="skeleton" style={{ height: '16rem' }} />
+          </div>
+        </div>
       </Container>
     );
   }
@@ -53,19 +62,30 @@ const NFTDetail = () => {
 
   return (
     <Container className="mt-4">
-      <Row className="g-4">
-        <Col md={6}>
-          {nft.image && <img src={nft.image} alt={nft.name} className="img-fluid rounded" />}
-        </Col>
-        <Col md={6}>
+      <div className="item">
+        <NFTImage src={nft.image} alt={nft.name} seed={nft._id} />
+        <div className="item-main">
           <h2>{nft.name}</h2>
           <Badge bg={nft.minted ? 'success' : 'secondary'}>{nft.minted ? 'Minted' : 'Not minted'}</Badge>
           <p className="text-muted mt-3">{nft.description}</p>
-          {nft.bidPrice != null && (
-            <p>
-              <strong>Bid price:</strong> {nft.bidPrice} ETH
-            </p>
-          )}
+          {mintError && <Alert variant="danger">{mintError}</Alert>}
+          <NFTActions
+            nft={nft}
+            onMinted={(minted) => {
+              setMintError('');
+              setNft(minted);
+            }}
+            onError={setMintError}
+          />
+          <TradePanel
+            nft={nft}
+            onNftChange={(changed) => {
+              setNft(changed);
+              setChanges((n) => n + 1);
+            }}
+          />
+        </div>
+        <div className="item-details">
           {Array.isArray(nft.attributes) && nft.attributes.length > 0 && (
             <div className="mb-3">
               {nft.attributes.map((attr, i) => (
@@ -92,21 +112,12 @@ const NFTDetail = () => {
               View metadata
             </a>
           </p>
-          {mintError && <Alert variant="danger">{mintError}</Alert>}
-          <NFTActions
-            nft={nft}
-            onMinted={(minted) => {
-              setMintError('');
-              setNft(minted);
-            }}
-            onError={setMintError}
-          />
-        </Col>
-      </Row>
+        </div>
+      </div>
       {nft.minted && (
-        <section className="mt-4">
+        <section className="mt-5">
           <h3>Activity</h3>
-          <ActivityList nftId={nft._id} />
+          <ActivityList key={changes} nftId={nft._id} />
         </section>
       )}
     </Container>

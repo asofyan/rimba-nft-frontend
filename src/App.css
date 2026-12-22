@@ -111,6 +111,14 @@ main {
   margin-top: 1.75rem;
 }
 
+.page-header .skeleton {
+  background: #35594a;
+}
+
+.order-price {
+  min-width: 7.5rem;
+}
+
 /* ---------- Lingkar tumbuh: satu pola tetap untuk tiap alamat atau NFT ---------- */
 
 .rings-0 { background: #1d4a35; color: #b9dca4; }
@@ -302,6 +310,10 @@ main {
   margin-top: 0.75rem;
 }
 
+.nft-card-actions:empty {
+  display: none;
+}
+
 .nft-card-actions .d-flex {
   flex-wrap: wrap;
 }
@@ -398,6 +410,92 @@ main {
   background: var(--rimba-surface);
   color: var(--bs-body-color);
   font-size: 0.8125rem;
+}
+
+/* ---------- Halaman item ---------- */
+
+/* Urutan di ponsel: gambar, jual beli, rincian. Di layar lebar rincian pindah ke bawah gambar. */
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.item .media-frame > img {
+  object-fit: contain; /* karya tampil utuh */
+}
+
+.item h3 {
+  font-size: 1.5rem;
+}
+
+.item h4 {
+  font-size: 1.125rem;
+}
+
+.breakdown th {
+  color: var(--bs-secondary-color);
+  font-weight: 400;
+}
+
+.breakdown td {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.breakdown tr:last-child > * {
+  color: var(--bs-body-color);
+  font-weight: 600;
+}
+
+.breakdown-lg tr:first-child > * {
+  vertical-align: baseline;
+  padding-bottom: 0.75rem;
+}
+
+.breakdown-lg tr:first-child td {
+  font-family: var(--rimba-display);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Offer di kolom sempit: label di atas nilainya, beberapa per baris */
+@container (max-width: 36rem) {
+  .table-stack.offer-table tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 0.75rem;
+  }
+
+  .table-stack.offer-table td {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0;
+    padding: 0;
+  }
+
+  .offer-table .offer-action {
+    align-self: end;
+  }
+
+  .offer-table .offer-action:empty,
+  .offer-table .offer-action::before {
+    display: none;
+  }
+}
+
+@media (min-width: 992px) {
+  .item {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 3rem;
+  }
+
+  .item-main {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
 }
 
 /* ---------- Login dan register ---------- */

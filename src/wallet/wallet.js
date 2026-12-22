@@ -8,7 +8,7 @@ export { getSelectedWallet, listWallets, onWalletsChange, selectWallet } from '.
 
 let configPromise;
 
-/** GET /api/config, disimpan setelah berhasil: { chainId, rpcUrl, seaport, collection, weth, feeBps }. */
+/** GET /api/config, disimpan setelah berhasil: { chainId, rpcUrl, seaport, collection, weth, feeBps, feeRecipient? }. */
 export function getConfig() {
   configPromise ??= api
     .get('/api/config')
@@ -27,6 +27,16 @@ const toChain = ({ chainId, rpcUrl }) =>
     nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
     rpcUrls: { default: { http: [rpcUrl] } },
   });
+
+// Baca chain lewat RPC situs, tanpa wallet. cacheTime 0 supaya nomor blok tidak pernah usang.
+const createClient = (config) =>
+  createPublicClient({ chain: toChain(config), transport: http(config.rpcUrl), cacheTime: 0 });
+
+/** true bila transaksi sudah masuk blok tetapi gagal. Melempar error bila belum masuk blok. */
+export async function transactionFailed(hash) {
+  const receipt = await createClient(await getConfig()).getTransactionReceipt({ hash });
+  return receipt.status !== 'success';
+}
 
 function currentProvider() {
   const selected = getSelectedWallet();
@@ -51,8 +61,7 @@ export async function connectWallet(provider = currentProvider()) {
       await wallet.switchChain({ id: chain.id });
     }
   }
-  const client = createPublicClient({ chain, transport: http(config.rpcUrl), cacheTime: 0 });
-  return { address, wallet, client, config };
+  return { address, wallet, client: createClient(config), config };
 }
 
 /** Seperti connectWallet, tetapi akun aktif harus wallet yang tertaut ke sesi login. */

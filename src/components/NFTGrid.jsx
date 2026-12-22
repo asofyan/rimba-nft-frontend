@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Alert, Card } from 'react-bootstrap';
-import { canManage } from '../auth';
 import NFTActions from './NFTActions';
 import NFTCard from './NFTCard';
 import PagedList from './PagedList';
@@ -52,7 +51,7 @@ const NFTGrid = ({ params, actions = false, empty = 'No NFTs here.' }) => {
           <div className="nft-grid">
             {items.map((nft) => (
               <NFTCard nft={nft} key={nft._id}>
-                {actions && canManage(nft) && (
+                {actions && (
                   <NFTActions
                     nft={nft}
                     onMinted={(minted) => {

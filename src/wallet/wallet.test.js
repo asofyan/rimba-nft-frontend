@@ -146,3 +146,15 @@ test.each([
   ]);
   expect(localStorage.getItem('token')).toBe('jwt');
 });
+
+test('transactionFailed membaca receipt; belum masuk blok berarti error, bukan gagal', async () => {
+  const receipt = (status) => ({ transactionHash: '0xabc', status, logs: [] });
+  const answers = [receipt('0x0'), receipt('0x1'), null];
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, { body }) =>
+    Response.json({ jsonrpc: '2.0', id: JSON.parse(body).id, result: answers.shift() })
+  );
+  expect(await wallet.transactionFailed('0xabc')).toBe(true);
+  expect(await wallet.transactionFailed('0xabc')).toBe(false);
+  await expect(wallet.transactionFailed('0xabc')).rejects.toThrow();
+  fetch.mockRestore();
+});

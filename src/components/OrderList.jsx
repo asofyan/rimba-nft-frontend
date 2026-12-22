@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Alert, Badge, Button, Table } from 'react-bootstrap';
 import { getWalletAddress } from '../auth';
 import { formatWei } from '../format';
+import { canStillExecute, STILL_EXECUTABLE_TEXT } from '../orders';
 import { walletErrorMessage } from '../wallet/errors';
 import PagedList from './PagedList';
 import WalletPicker from './WalletPicker';
@@ -23,6 +24,8 @@ const REASONS = {
   TOKEN_MISSING: 'The token does not exist.',
   ALREADY_OWNER: 'This wallet already owns the NFT.',
   INSUFFICIENT_WETH: 'Not enough WETH in the wallet.',
+  RECHECKING: 'Being re-checked on chain. This usually takes a few seconds.',
+  SIGNATURE_INVALID: 'The wallet no longer accepts this signature.',
 };
 
 const ListSkeleton = () => (
@@ -87,6 +90,7 @@ const OrderList = ({ kind, offerer }) => {
             <tbody>
               {orders.map((order) => {
                 const status = cancelled.includes(order.orderHash) ? 'cancelled' : order.status;
+                const canCancel = !cancelled.includes(order.orderHash) && canStillExecute(order);
                 const { label, ...badge } = STATUSES[status];
                 return (
                   <tr key={order.orderHash}>
@@ -96,7 +100,7 @@ const OrderList = ({ kind, offerer }) => {
                         {order.nftName && <span className="text-muted small"> #{order.tokenId}</span>}
                       </div>
                     </td>
-                    <td data-label="Price" className="price">
+                    <td data-label="Price" className="price order-price">
                       {formatWei(order.priceWei)} {order.currency}
                     </td>
                     <td data-label="Status">
@@ -108,12 +112,15 @@ const OrderList = ({ kind, offerer }) => {
                             <div>The signature is still valid, so this order can become active again until it is cancelled.</div>
                           </div>
                         )}
+                        {own && canCancel && status === 'cancelled' && (
+                          <div className="small text-muted mt-1">{STILL_EXECUTABLE_TEXT}</div>
+                        )}
                       </div>
                     </td>
                     <td data-label="Expires">{new Date(order.endTime).toLocaleString()}</td>
                     {own && (
                       <td>
-                        {(status === 'active' || status === 'inactive') && (
+                        {canCancel && (
                           <Button
                             variant="outline-danger"
                             size="sm"

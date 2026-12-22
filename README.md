@@ -45,6 +45,12 @@ VITE_API_URL=http://localhost:3000
 | Variable | Default | Purpose |
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:3000` | Backend base URL. No trailing slash. Used by `src/api.js` |
+| `VITE_FEE_RECIPIENT` | empty | Marketplace fee address. When set, orders that pay the fee to any other address are refused. **Required on public chains** |
+| `VITE_COLLECTION_ADDRESS` | empty | NFT contract. When set, minting and trading on any other contract are refused. **Required on public chains** |
+
+The last two are fixed in the build on purpose: a hacked API then cannot redirect
+money or approvals. Without `VITE_FEE_RECIPIENT` the local chain uses `feeRecipient`
+from `GET /api/config`.
 
 The port is not an environment variable: it is set in `vite.config.mjs`
 (`server.port` and `preview.port`, both `3001` with `strictPort`).
@@ -124,6 +130,7 @@ bounce you to `/login` (expected).
 | `npm run build` | production bundle in `build/` |
 | `npm run preview` | serves the existing `build/` on port 3001 |
 | `npm test` | one-shot test run (`vitest run`) |
+| `npm run e2e` | browser scenarios against a real backend, contracts and Seaport |
 
 ## Tests and build
 
@@ -138,6 +145,28 @@ npm run build
 - `src/components/Gallery.test.jsx` — minting, who sees **Mint** and **Edit**, paging, sorting, bad page URLs.
 - `src/components/NFTDetail.test.jsx` — token data, mint failure and success, missing NFT.
 - `src/components/NFTForm.test.jsx` — loading one NFT, failed loads, cleared fields, locked metadata after minting.
+
+### End-to-end scenarios
+
+`npm run e2e` builds this app and drives it in headless Chrome with a test wallet.
+It starts its own MongoDB, Hardhat node, backend and web server on ports
+19100-19103 with empty data, then stops them. It works on a temporary copy of the
+backend, so the real `.env`, uploads and database are never touched. Run one
+scenario with `npm run e2e -- stage4`.
+
+- `stage3` - wallet login, upload, mint, server crash, chain reset.
+- `stage4` - list, buy, cancel and exact ETH payouts.
+- `stage5` - search, filters, WETH offers and exact WETH payouts.
+
+Needs Google Chrome and `npm install` in the backend. When a scenario fails, logs
+and screenshots are kept and their folder is printed.
+
+| Variable | Default |
+|---|---|
+| `E2E_BACKEND_DIR` | `../backend` |
+| `E2E_MONGOD` | `../.local/mongodb-macos-x86_64-7.0.14/bin/mongod` |
+| `E2E_BASE_PORT` | `19100` |
+| `E2E_CHROME_CHANNEL` | `chrome` |
 
 ## Documentation
 

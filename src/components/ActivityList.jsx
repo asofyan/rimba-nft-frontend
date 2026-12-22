@@ -46,7 +46,7 @@ const ActivityPages = ({ nftId, address }) => {
 
   return (
     <>
-      <Table size="sm" responsive>
+      <Table size="sm" responsive className="table-stack">
         <thead>
           <tr>
             <th>Event</th>
@@ -61,17 +61,17 @@ const ActivityPages = ({ nftId, address }) => {
         <tbody>
           {data.items.map((a) => (
             <tr key={a._id}>
-              <td>{LABELS[a.type] ?? a.type}</td>
-              {!nftId && <td>{a.nftId ? <Link to={`/nfts/${a.nftId}`}>#{a.tokenId}</Link> : `#${a.tokenId}`}</td>}
-              <td>{a.priceWei == null ? '—' : `${formatWei(a.priceWei)} ${a.currency}`}</td>
-              <td>
+              <td data-label="Event">{LABELS[a.type] ?? a.type}</td>
+              {!nftId && <td data-label="Item">{a.nftId ? <Link to={`/nfts/${a.nftId}`}>#{a.tokenId}</Link> : `#${a.tokenId}`}</td>}
+              <td data-label="Price">{a.priceWei == null ? '—' : `${formatWei(a.priceWei)} ${a.currency}`}</td>
+              <td data-label="From">
                 <Address value={a.from} />
               </td>
-              <td>
+              <td data-label="To">
                 <Address value={a.to} />
               </td>
-              <td>{new Date(a.timestamp).toLocaleString()}</td>
-              <td title={a.txHash}>{shortAddress(a.txHash)}</td>
+              <td data-label="Date">{new Date(a.timestamp).toLocaleString()}</td>
+              <td data-label="Transaction" title={a.txHash}>{shortAddress(a.txHash)}</td>
             </tr>
           ))}
         </tbody>

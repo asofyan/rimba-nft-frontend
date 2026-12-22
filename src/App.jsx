@@ -33,7 +33,7 @@ const Navigation = () => {
   return (
     <Navbar data-bs-theme="dark" expand="lg" className="site-nav" expanded={expanded} onToggle={setExpanded}>
       <Container>
-        <Navbar.Brand as={Link} to="/nfts">
+        <Navbar.Brand as={Link} to="/nfts" aria-label="Home: Rimba NFT">
           <img src="/icon.svg" alt="" width="32" height="32" />
           Rimba NFT
         </Navbar.Brand>
