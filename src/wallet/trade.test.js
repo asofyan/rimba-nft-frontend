@@ -82,6 +82,7 @@ const pin = (fee = '', collection = '') => {
   vi.stubEnv('VITE_FEE_RECIPIENT', fee);
   vi.stubEnv('VITE_COLLECTION_ADDRESS', collection);
 };
+const now = () => Math.floor(Date.now() / 1000);
 const amount = (target, value) => Object.assign(target, { startAmount: value, endAmount: value });
 
 describe('assertOrderMatches', () => {
@@ -322,6 +323,15 @@ describe('createOrder', () => {
     expect(api.post).toHaveBeenLastCalledWith('/api/orders', { ...prepared.order, signature: '0xsig' });
   });
 
+  // Server memundurkan startTime 60 detik untuk jam chain yang tertinggal
+  test.each([0, 120, -120])('waktu dari server diterima, selisih jam %s detik', async (skew) => {
+    setup('listing');
+    Object.assign(prepared.typedData.message, {
+      startTime: String(now() + skew - 60), endTime: String(now() + skew + 3600),
+    });
+    expect(await create('listing')).toEqual({ orderHash: '0xnew' });
+  });
+
   test('listing yang sudah disetujui tidak approve lagi', async () => {
     setup('listing');
     chain.getApproved = SEAPORT;
@@ -376,7 +386,10 @@ describe('createOrder', () => {
       amount(p.typedData.message.consideration[0], '900');
       amount(p.typedData.message.consideration[1], '50');
     }],
-    ['masa berlaku', 'ORDER_CHANGED', (p) => { p.typedData.message.endTime = '3602'; }],
+    ['masa berlaku', 'ORDER_CHANGED', (p) => { p.typedData.message.endTime = String(now() + 3600 + 3600); }],
+    ['masa berlaku yang digeser ke depan', 'ORDER_CHANGED', (p) => {
+      Object.assign(p.typedData.message, { startTime: String(now() + 86400), endTime: String(now() + 86400 + 3600) });
+    }],
   ])('%s dari server tidak cocok: tidak ada yang ditandatangani', async (_, code, change) => {
     setup('listing');
     change(prepared);

@@ -7,6 +7,7 @@ import { connectAs } from './wallet';
 
 const MAX_ROYALTY_BPS = 1000; // batas kontrak: 10%
 const MAX_FEE_BPS = 1000; // batas server: 10%
+const CLOCK_SKEW = 600; // detik; jam komputer user boleh sedikit berbeda dari server
 
 // Alamat yang tidak boleh ditentukan server: keduanya menerima approval dan tanda tangan user.
 const SEAPORT = '0x0000000000000068F116a894984e2DB1123eB395';
@@ -291,7 +292,9 @@ export async function createOrder({ kind, nft, priceWei, feeWei, royaltyWei, dur
   }
   const expected = { kind, tokenId: nft.tokenId, priceWei, offerer: session.address, feeWei, royaltyWei };
   assertOrderMatches({ kind, components }, expected, session.config, await readRoyalty(session, nft.tokenId, priceWei));
-  if (BigInt(components.endTime) - BigInt(components.startTime) > BigInt(durationSeconds)) {
+  // Dibandingkan dengan jam, bukan startTime: server memundurkan startTime, dan startTime di masa
+  // depan akan membuat order hidup lebih lama dari pilihan user.
+  if (Number(components.endTime) > Date.now() / 1000 + durationSeconds + CLOCK_SKEW) {
     throw new WalletError('ORDER_CHANGED', 'Order changed. Reload the page and check the duration.');
   }
   if (kind === 'listing') await approveNft(session, nft.tokenId);
