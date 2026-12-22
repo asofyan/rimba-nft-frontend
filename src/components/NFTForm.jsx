@@ -10,7 +10,7 @@ const NFTForm = () => {
   const isEdit = Boolean(id);
   const navigate = useNavigate();
 
-  const [form, setForm] = useState({ name: '', description: '', bidPrice: '', attributes: '' });
+  const [form, setForm] = useState({ name: '', description: '', attributes: '' });
   const [image, setImage] = useState(null);
   const [currentImage, setCurrentImage] = useState('');
   const [minted, setMinted] = useState(false); // metadata terkunci setelah mint
@@ -28,7 +28,6 @@ const NFTForm = () => {
         setForm({
           name: nft.name || '',
           description: nft.description || '',
-          bidPrice: nft.bidPrice ?? '',
           attributes:
             Array.isArray(nft.attributes) && nft.attributes.length > 0
               ? JSON.stringify(nft.attributes, null, 2)
@@ -65,18 +64,15 @@ const NFTForm = () => {
     try {
       if (isEdit) {
         // Field yang dikosongkan tetap dikirim supaya nilai lamanya terhapus
-        const bidPrice = form.bidPrice === '' ? null : Number(form.bidPrice);
-        const metadata = {
+        await api.put(`/api/nfts/${id}`, {
           name: form.name,
           description: form.description,
           attributes: JSON.stringify(parsedAttributes ?? []),
-        };
-        await api.put(`/api/nfts/${id}`, minted ? { bidPrice } : { ...metadata, bidPrice });
+        });
       } else {
         const data = new FormData();
         data.append('name', form.name);
         data.append('description', form.description);
-        if (form.bidPrice !== '') data.append('bidPrice', form.bidPrice);
         if (parsedAttributes !== undefined) data.append('attributes', JSON.stringify(parsedAttributes));
         if (image) data.append('image', image);
 
@@ -120,7 +116,7 @@ const NFTForm = () => {
 
           {minted && (
             <Alert variant="info">
-              This NFT is minted, so its metadata is fixed. Only the bid price can change.
+              This NFT is minted, so its metadata is fixed. Set a price on the NFT page.
             </Alert>
           )}
           <Form onSubmit={handleSubmit}>
@@ -146,18 +142,6 @@ const NFTForm = () => {
                 onChange={handleChange}
                 required
                 disabled={minted}
-              />
-            </Form.Group>
-
-            <Form.Group controlId="formBidPrice" className="mb-3">
-              <Form.Label>Bid Price (ETH)</Form.Label>
-              <Form.Control
-                type="number"
-                step="0.001"
-                min="0"
-                name="bidPrice"
-                value={form.bidPrice}
-                onChange={handleChange}
               />
             </Form.Group>
 
@@ -198,11 +182,13 @@ const NFTForm = () => {
             )}
 
             <div className="d-flex gap-2 mb-5">
-              <Button variant="primary" type="submit" disabled={saving}>
-                {saving ? 'Saving…' : isEdit ? 'Save Changes' : 'Upload'}
-              </Button>
+              {!minted && (
+                <Button variant="primary" type="submit" disabled={saving}>
+                  {saving ? 'Saving…' : isEdit ? 'Save Changes' : 'Upload'}
+                </Button>
+              )}
               <Button as={Link} to={isEdit ? `/nfts/${id}` : '/nfts'} variant="outline-secondary">
-                Cancel
+                {minted ? 'Back to NFT' : 'Cancel'}
               </Button>
             </div>
           </Form>

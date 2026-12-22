@@ -4,12 +4,14 @@ import { Container, Row, Col, Alert, Spinner, Badge, Table } from 'react-bootstr
 import api, { getErrorMessage } from '../api';
 import ActivityList from './ActivityList';
 import NFTActions from './NFTActions';
+import TradePanel from './TradePanel';
 
 const NFTDetail = () => {
   const { id } = useParams();
   const [nft, setNft] = useState(null);
   const [error, setError] = useState('');
   const [mintError, setMintError] = useState('');
+  const [changes, setChanges] = useState(0); // memuat ulang riwayat setelah transaksi
 
   useEffect(() => {
     let ignore = false;
@@ -61,11 +63,6 @@ const NFTDetail = () => {
           <h2>{nft.name}</h2>
           <Badge bg={nft.minted ? 'success' : 'secondary'}>{nft.minted ? 'Minted' : 'Not minted'}</Badge>
           <p className="text-muted mt-3">{nft.description}</p>
-          {nft.bidPrice != null && (
-            <p>
-              <strong>Bid price:</strong> {nft.bidPrice} ETH
-            </p>
-          )}
           {Array.isArray(nft.attributes) && nft.attributes.length > 0 && (
             <div className="mb-3">
               {nft.attributes.map((attr, i) => (
@@ -101,12 +98,19 @@ const NFTDetail = () => {
             }}
             onError={setMintError}
           />
+          <TradePanel
+            nft={nft}
+            onNftChange={(changed) => {
+              setNft(changed);
+              setChanges((n) => n + 1);
+            }}
+          />
         </Col>
       </Row>
       {nft.minted && (
         <section className="mt-4">
           <h3>Activity</h3>
-          <ActivityList nftId={nft._id} />
+          <ActivityList key={changes} nftId={nft._id} />
         </section>
       )}
     </Container>

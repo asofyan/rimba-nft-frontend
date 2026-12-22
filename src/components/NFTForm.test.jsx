@@ -20,57 +20,42 @@ const renderEdit = () =>
     </MemoryRouter>
   );
 
-const setPriceAndSave = () => {
-  fireEvent.change(screen.getByLabelText('Bid Price (ETH)'), { target: { value: '2' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
-};
+const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
 beforeEach(() => {
   vi.clearAllMocks();
   api.put.mockResolvedValue({ data: {} });
 });
 
-test('memuat satu item, menyimpan, lalu membuka detail', async () => {
+test('memuat satu item, menyimpan tanpa bidPrice, lalu membuka detail', async () => {
   api.get.mockResolvedValue({ data: nft });
   renderEdit();
   expect(await screen.findByLabelText('Name')).toHaveValue('Meranti');
   expect(api.get).toHaveBeenCalledWith('/api/nfts/1');
-  setPriceAndSave();
+  expect(screen.queryByLabelText(/price/i)).not.toBeInTheDocument();
+  save();
   expect(await screen.findByText('halaman detail')).toBeInTheDocument();
-  expect(api.put).toHaveBeenCalledWith('/api/nfts/1', {
-    name: 'Meranti', description: 'Pohon', attributes: '[]', bidPrice: 2,
-  });
+  expect(api.put).toHaveBeenCalledWith('/api/nfts/1', { name: 'Meranti', description: 'Pohon', attributes: '[]' });
 });
 
-test('NFT yang sudah di-mint: metadata terkunci, hanya bidPrice terkirim', async () => {
+test('NFT yang sudah di-mint: metadata terkunci dan tidak ada yang bisa disimpan', async () => {
   api.get.mockResolvedValue({ data: { ...nft, minted: true } });
   renderEdit();
   expect(await screen.findByLabelText('Name')).toBeDisabled();
   expect(screen.getByLabelText('Description')).toBeDisabled();
   expect(screen.getByLabelText('Attributes (JSON, optional)')).toBeDisabled();
-  setPriceAndSave();
-  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/api/nfts/1', { bidPrice: 2 }));
+  expect(screen.queryByRole('button', { name: 'Save Changes' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Back to NFT' })).toHaveAttribute('href', '/nfts/1');
 });
 
-test('mengosongkan harga dan atribut mengirim null dan "[]"', async () => {
+test('mengosongkan atribut mengirim "[]"', async () => {
   api.get.mockResolvedValue({ data: { ...nft, attributes: [{ trait_type: 'Luas', value: '10 Ha' }] } });
   renderEdit();
-  fireEvent.change(await screen.findByLabelText('Bid Price (ETH)'), { target: { value: '' } });
-  fireEvent.change(screen.getByLabelText('Attributes (JSON, optional)'), { target: { value: '' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+  fireEvent.change(await screen.findByLabelText('Attributes (JSON, optional)'), { target: { value: '' } });
+  save();
   await waitFor(() =>
-    expect(api.put).toHaveBeenCalledWith('/api/nfts/1', {
-      name: 'Meranti', description: 'Pohon', attributes: '[]', bidPrice: null,
-    })
+    expect(api.put).toHaveBeenCalledWith('/api/nfts/1', { name: 'Meranti', description: 'Pohon', attributes: '[]' })
   );
-});
-
-test('NFT yang sudah di-mint: harga yang dikosongkan terkirim sebagai null', async () => {
-  api.get.mockResolvedValue({ data: { ...nft, minted: true } });
-  renderEdit();
-  fireEvent.change(await screen.findByLabelText('Bid Price (ETH)'), { target: { value: '' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
-  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/api/nfts/1', { bidPrice: null }));
 });
 
 test('gagal memuat: hanya pesan dan tautan kembali, tanpa form', async () => {
@@ -81,7 +66,7 @@ test('gagal memuat: hanya pesan dan tautan kembali, tanpa form', async () => {
   expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
 });
 
-test('upload tanpa harga tidak mengirim bidPrice', async () => {
+test('upload tidak mengirim bidPrice', async () => {
   api.post.mockResolvedValue({ data: {} });
   const { container } = render(<MemoryRouter><NFTForm /></MemoryRouter>);
   fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'A' } });
