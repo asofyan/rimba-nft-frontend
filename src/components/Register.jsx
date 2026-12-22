@@ -70,7 +70,7 @@ const Register = () => {
               required
             />
             <Form.Text muted>
-              Wallet address to receive NFTs (use a Hardhat node account for local dev).
+              Shown on your account. To mint or trade, link this wallet from the dashboard after you log in.
             </Form.Text>
           </Form.Group>
 
