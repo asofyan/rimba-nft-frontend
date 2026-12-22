@@ -544,13 +544,13 @@ describe('order sendiri yang bisa hidup lagi', () => {
     const working = api.post.getMockImplementation();
     api.post.mockImplementation(async (url) => {
       if (url.endsWith('prepare') === (step === 'prepare')) {
-        const data = { error: 'Cancel your old offer', code: 'OFFER_MUST_BE_CANCELLED', orderHash: '0x9' };
+        const data = { error: 'Cancel your old offer', code: 'OFFER_MUST_BE_CANCELLED', orderHash: '0x9', orderHashes: ['0x9', '0xa'] };
         throw Object.assign(new Error('409'), { response: { status: 409, data } });
       }
       return working(url);
     });
     await expect(create('listing')).rejects.toMatchObject({
-      code: 'OFFER_MUST_BE_CANCELLED', message: 'Cancel your old offer', orderHashes: ['0x9'],
+      code: 'OFFER_MUST_BE_CANCELLED', message: 'Cancel your old offer', orderHashes: ['0x9', '0xa'],
     });
   });
 });

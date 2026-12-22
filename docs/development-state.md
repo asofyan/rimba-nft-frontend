@@ -41,9 +41,6 @@ Manual check: [Try it with MetaMask](../README.md#try-it-with-metamask) in the r
 | 10 | No external security audit | Unknown bugs could cost users money | Audit **before** any mainnet use |
 | 11 | No recorded test with a real wallet or a public chain | `npm run e2e` uses its own test wallet on chain 1337 | Manual MetaMask run, then Base Sepolia |
 | 12 | No transfer or WETH unwrap UI | Sellers who accept an offer receive WETH and must unwrap it elsewhere | Two more wallet actions |
-| 13 | A `403 Invalid token` is not handled | After `JWT_SECRET` changes, pages show an error until the user logs out | Treat it like `401` in `src/api.js` |
-| 14 | Order reasons `RECHECKING` and `SIGNATURE_INVALID` have no text | The item page gives no reason, the profile shows the code | Add them to `REASONS` in both components |
-| 15 | When the API refuses an order, only the first blocking order is offered for cancelling | The user may need several rounds | Use `orderHashes` from the response |
 | 16 | The collection page includes uploads that are not minted | More cards than the "Items" number | Contract filter in the API, or `minted=true` |
 | 17 | The item page shows at most 50 offers | Lower offers are hidden | Paging in `OfferList` |
 

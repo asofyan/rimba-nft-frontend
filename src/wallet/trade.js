@@ -175,9 +175,9 @@ async function assertSafeToOffer(session) {
 /** api.post ke route order; penolakan server karena order lama menjadi WalletError yang sama. */
 const postOrder = (url, body) =>
   api.post(url, body).catch((err) => {
-    const { code, error, orderHash } = err.response?.data ?? {};
+    const { code, error, orderHash, orderHashes = orderHash ? [orderHash] : [] } = err.response?.data ?? {};
     if (!MUST_CANCEL[code]) throw err;
-    throw new WalletError(code, error || MUST_CANCEL[code], { orderHashes: orderHash ? [orderHash] : [], cause: err });
+    throw new WalletError(code, error || MUST_CANCEL[code], { orderHashes, cause: err });
   });
 
 // Allowance mencakup semua offer aktif. Saldo hanya dijamin cukup untuk offer ini:

@@ -247,7 +247,6 @@ e2e/
 | Page loads but every request fails, console shows a CORS error | backend `CORS_ORIGIN` does not match this origin exactly (protocol + port) — fix `backend/.env` and restart the backend |
 | `Network Error` / `ERR_CONNECTION_REFUSED` | backend not running, or `VITE_API_URL` wrong |
 | Instant redirect to `/login` | token missing or expired (1 h) → log in again |
-| `Invalid token` on pages that need a login | `JWT_SECRET` changed on the backend → log out and log in again |
 | `Too many attempts` on login | rate limit (20 per 15 min for login and register together) → wait |
 | `npm start` exits with `Port 3001 is already in use` | `strictPort` is on — stop the process using 3001 (often an older dev server), then start again |
 | Changed `.env` but nothing happened | variable lacks the `VITE_` prefix, or you are looking at an old `build/` → run `npm run build` again |
